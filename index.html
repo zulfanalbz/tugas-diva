@@ -37,6 +37,8 @@
   .fb.bad { background:#fdeaea; border-left:5px solid var(--bad); }
   .snake-tag { display:inline-block; padding:3px 10px; border-radius:999px; background:#fde2e4; color:#9d0208; font-weight:600; font-size:13px; }
   .fallback { padding:16px; color:var(--muted); text-align:center; font-size:14px; }
+  .rank { width:100%; border-collapse:collapse; font-size:14px; }
+  .rank th, .rank td { padding:6px 4px; border-bottom:1px solid #e5ebee; text-align:left; }
 </style>
 </head>
 <body>
@@ -55,7 +57,7 @@
     </div>
     <div id="play" hidden>
       <p><span class="turn" id="turnTag">Giliran</span> <span id="turnInfo"></span></p>
-      <div class="row"><button class="warm" id="btnRoll">Lempar Dadu</button></div>
+      <div class="row"><button class="warm" id="btnRoll">Lempar Dadu</button><button id="btnEnd">Akhiri &amp; Lihat Nilai</button></div>
       <p class="log" id="log"></p>
     </div>
   </div>
@@ -125,6 +127,7 @@ const stage = $('#stage');
 let HAS3D = false, scene = null, camera = null, renderer = null, controls = null, dice = null;
 let faceQuat = null, roll = null, lastT = 0;
 let players = [], turn = 0, phase = 'setup', rolling = false;
+let finished = [];
 
 // posisi kotak n (1..100) -> kolom x dan baris y (0 = atas)
 function pos(n) {
@@ -182,7 +185,8 @@ $('#btnStart').addEventListener('click', () => {
   const n = +$('#nPlayers').value;
   players.forEach(p => { if (p.obj && scene) scene.remove(p.obj); });
   TOKEN_SCALE = n > 4 ? 0.55 : 1;
-  players = Array.from({ length: n }, (_, i) => ({ name: NAMES_DEFAULT[i], pos: 1, obj: HAS3D ? makeToken(i) : null }));
+  players = Array.from({ length: n }, (_, i) => ({ name: NAMES_DEFAULT[i], pos: 1, correct: 0, rank: 0, obj: HAS3D ? makeToken(i) : null }));
+  finished = [];
   if (HAS3D) players.forEach((p, i) => { const t = tokenTarget(p, i); p.obj.position.set(t.x, 0.15, t.z); });
   turn = 0; phase = 'roll'; rolling = false;
   $('#setup').hidden = true; $('#play').hidden = false;
@@ -210,7 +214,7 @@ $('#btnRoll').addEventListener('click', () => {
 
 function checkTile() {
   const p = players[turn];
-  if (p.pos === 100) { win(p); return; }
+  if (p.pos === 100) { finishPlayer(p); return; }
   if (LADDERS[p.pos]) { phase = 'quiz'; openQuiz(p, LADDERS[p.pos]); return; }
   if (SNAKES[p.pos]) {
     const from = p.pos, to = SNAKES[from];
@@ -245,9 +249,9 @@ function openQuiz(p, dest) {
       $('#nx').innerHTML = '<div class="row"><button class="primary" id="ok">Lanjut</button></div>';
       $('#ok').addEventListener('click', () => {
         closeCard();
-        if (ok) { p.pos = dest; moveToken(p, turn); log(`${p.name} benar dan naik tangga ke kotak ${dest}!`); }
+        if (ok) { p.correct++; p.pos = dest; moveToken(p, turn); log(`${p.name} benar dan naik tangga ke kotak ${dest}!`); }
         else log(`${p.name} belum tepat, tetap di kotak ${p.pos}.`);
-        setTimeout(() => { if (p.pos === 100) win(p); else endTurn(); }, 800);
+        setTimeout(() => { if (p.pos === 100) finishPlayer(p); else endTurn(); }, 800);
       });
     });
     $('#opts').appendChild(b);
@@ -264,21 +268,38 @@ function closeCard() { $('#modal').hidden = true; }
 function endTurn() {
   rolling = false;
   phase = 'roll';
-  turn = (turn + 1) % players.length;
+  do { turn = (turn + 1) % players.length; } while (players[turn].rank);
   updateTurn();
 }
 
-function win(p) {
+function finishPlayer(p) {
+  finished.push(p);
+  p.rank = finished.length;
+  log(`${p.name} sampai di kotak 100 dan mendapat peringkat ${p.rank}!`);
+  setTimeout(nextTurnOrResults, 900);
+}
+function nextTurnOrResults() {
+  if (finished.length >= players.length) showResults();
+  else endTurn();
+}
+function showResults() {
   phase = 'end'; rolling = false;
-  showCard(`<span class="snake-tag" style="background:#ffe8a3;color:#7f5300">Pemenang</span>
-    <h2 style="margin-top:10px">${p.name} menang!</h2>
-    <p>Mereka mencapai kotak 100. Ingat, kemenangan di kelas juga berarti semua orang didengar dan saling menghormati.</p>
+  const unranked = players.filter(p => !p.rank).sort((a, b) => b.pos - a.pos);
+  const order = [...finished, ...unranked];
+  const rows = order.map((p, i) => `<tr><td>${i + 1}</td><td>${p.name}</td><td>${p.pos}</td><td>${p.correct}</td><td><b>${p.correct * 10}</b></td></tr>`).join('');
+  showCard(`<span class="snake-tag" style="background:#ffe8a3;color:#7f5300">Hasil Permainan</span>
+    <h2 style="margin-top:10px">Peringkat dan Nilai</h2>
+    <table class="rank"><thead><tr><th>Peringkat</th><th>Kelompok</th><th>Kotak</th><th>Benar</th><th>Nilai</th></tr></thead><tbody>${rows}</tbody></table>
+    <p style="font-size:13px;color:#5b6474;margin-top:10px">Nilai = jumlah jawaban benar × 10.</p>
     <div class="row"><button class="primary" id="ok">Main Lagi</button></div>`, () => {
-    players.forEach((x, i) => { x.pos = 1; moveToken(x, i); });
+    players.forEach((x, i) => { x.pos = 1; x.correct = 0; x.rank = 0; moveToken(x, i); });
+    finished = [];
     turn = 0; phase = 'roll';
     updateTurn(); log('Permainan baru dimulai.');
   });
 }
+
+$('#btnEnd').addEventListener('click', () => { if (phase === 'roll' || phase === 'quiz') showResults(); });
 
 /* ---------- Scene 3D (dibuat hanya jika library dan WebGL tersedia) ---------- */
 function makeToken(i) {
