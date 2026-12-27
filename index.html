@@ -73,7 +73,7 @@
 
   <div class="panel" id="board" hidden>
     <p><span class="turn" id="turnTag">Giliran</span> <span id="turnInfo"></span></p>
-    <div class="row"><button class="warm" id="btnRoll">Lempar Dadu</button><button id="btnEnd" hidden>Akhiri &amp; Lihat Nilai</button><button id="btnResult" hidden>Lihat Nilai</button></div>
+    <div class="row"><button class="warm" id="btnRoll">Lempar Dadu</button><button id="btnEnd" hidden>Akhiri &amp; Lihat Nilai</button><button id="btnResult" hidden>Lihat Nilai</button><button id="btnLeave">Keluar dari Ruang</button></div>
     <p class="log" id="log"></p>
     <div id="standings" style="margin-top:8px"></div>
     <p class="sub" style="margin-top:8px"><span class="code" id="codeLbl2"></span></p>
@@ -394,7 +394,18 @@ function showResults() {
     <p style="font-size:13px;color:#5b6474;margin-top:10px">Nilai = jumlah jawaban benar &times; 10.</p>
     <div class="row"><button class="primary" id="rClose">Tutup</button>${role === 'host' ? '<button id="rNew">Buat Ruang Baru</button>' : ''}</div>`);
   $('#rClose').onclick = closeCard;
-  if ($('#rNew')) $('#rNew').onclick = () => { forget(); location.reload(); };
+  if ($('#rNew')) $('#rNew').onclick = () => { closeCard(); leaveRoom(); };
+}
+
+function leaveRoom() {
+  forget();
+  if (HAS3D) { tokens.forEach(t => { if (t && t.obj) scene.remove(t.obj); }); }
+  tokens = [];
+  room = null; role = null; myIdx = -1; state = null; lastSeq = -1;
+  lastRollId = -1; modalSeq = -1; snakeSeq = -1; resultsShown = false;
+  closeCard();
+  $('#entryErr').textContent = '';
+  render();
 }
 
 $('#btnCreate').onclick = createRoom;
@@ -403,6 +414,7 @@ $('#btnStart').onclick = doStart;
 $('#btnRoll').onclick = doRoll;
 $('#btnEnd').onclick = doEnd;
 $('#btnResult').onclick = showResults;
+$('#btnLeave').onclick = leaveRoom;
 
 /* ---------- Scene 3D ---------- */
 function pos(n) {
