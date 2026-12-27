@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tugas Diva - Ular Tangga PPKn 3D</title>
+<meta name="claude:search" content="Permainan ular tangga 3D berwarna bertema Pendidikan Pancasila dan Kewarganegaraan untuk siswa SMA kelas XI tentang perilaku demokratis berdasarkan UUD NRI 1945. Pemain melempar dadu 3D, naik tangga dengan menjawab soal pilihan ganda, dan melihat contoh perilaku tidak demokratis saat masuk ke ular.">
+<style>
+  :root { --ink:#1d2433; --muted:#5b6474; --teal:#2a9d8f; --coral:#e76f51; --sun:#f4a261; --ok:#2a9d8f; --bad:#e63946; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--ink); background:linear-gradient(160deg,#fde8cf 0%,#fdf6ec 45%,#e4f5f1 100%); min-height:100vh; }
+  .wrap { max-width:620px; margin:0 auto; padding:14px; }
+  h1 { font-size:22px; margin:4px 0 2px; color:#1d4e5f; }
+  .sub { color:var(--muted); font-size:14px; margin:0 0 10px; }
+  #stage { width:100%; height:min(72vh, 520px); border-radius:18px; overflow:hidden; box-shadow:0 10px 30px rgba(29,36,51,.18); background:#fdf1dc; display:flex; align-items:center; justify-content:center; }
+  #stage canvas { display:block; width:100%; height:100%; }
+  .panel { margin-top:12px; background:#fff; border-radius:16px; padding:14px; box-shadow:0 6px 18px rgba(29,36,51,.10); }
+  .panel p { margin:6px 0; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  button { font:inherit; font-weight:600; padding:10px 16px; border:none; border-radius:999px; background:#eef3f5; color:var(--ink); cursor:pointer; transition:transform .1s, opacity .2s; }
+  button:active { transform:scale(.97); }
+  button.primary { background:linear-gradient(135deg,var(--teal),#1d7a6f); color:#fff; box-shadow:0 4px 10px rgba(42,157,143,.35); }
+  button.warm { background:linear-gradient(135deg,var(--sun),var(--coral)); color:#fff; }
+  button:disabled { opacity:.45; cursor:default; transform:none; }
+  select { font:inherit; padding:8px 10px; border-radius:10px; border:1px solid #cfd8dc; }
+  .turn { display:inline-flex; align-items:center; gap:8px; padding:6px 12px; border-radius:999px; color:#fff; font-weight:600; }
+  .log { font-size:14px; color:var(--muted); margin-top:8px; min-height:20px; }
+  .modal { position:fixed; inset:0; background:rgba(29,36,51,.55); display:flex; align-items:center; justify-content:center; padding:16px; z-index:10; }
+  .modal[hidden] { display:none; }
+  .card { background:#fff; max-width:500px; width:100%; max-height:90vh; overflow:auto; padding:20px; border-radius:18px; box-shadow:0 20px 50px rgba(0,0,0,.3); }
+  .card h2 { font-size:19px; margin:0 0 8px; color:#1d4e5f; }
+  .opts { display:flex; flex-direction:column; gap:8px; margin-top:10px; }
+  .opts button { text-align:left; border-radius:12px; font-weight:500; background:#f3f7f8; }
+  .opts button:hover:not(:disabled) { background:#e0f1ee; }
+  .fb { margin:12px 0; padding:10px 12px; border-radius:12px; }
+  .fb.ok { background:#e3f6f2; border-left:5px solid var(--ok); }
+  .fb.bad { background:#fdeaea; border-left:5px solid var(--bad); }
+  .snake-tag { display:inline-block; padding:3px 10px; border-radius:999px; background:#fde2e4; color:#9d0208; font-weight:600; font-size:13px; }
+  .fallback { padding:16px; color:var(--muted); text-align:center; font-size:14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Tugas Diva: Ular Tangga PPKn 3D</h1>
+  <p class="sub">Putar kamera dengan geser atau seret mouse. Naik tangga harus menjawab soal PPKn. Masuk ke kepala ular, pelajari contoh perilaku tidak demokratis.</p>
+
+  <div id="stage"></div>
+
+  <div class="panel">
+    <div id="setup">
+      <p>Jumlah pemain:
+        <select id="nPlayers"><option value="2">2 pemain</option><option value="3">3 pemain</option><option value="4">4 pemain</option></select>
+      </p>
+      <div class="row"><button class="primary" id="btnStart">Mulai Main</button></div>
+    </div>
+    <div id="play" hidden>
+      <p><span class="turn" id="turnTag">Giliran</span> <span id="turnInfo"></span></p>
+      <div class="row"><button class="warm" id="btnRoll">Lempar Dadu</button></div>
+      <p class="log" id="log"></p>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="modal" hidden>
+  <div class="card" id="card"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+window.addEventListener('error', e => { const l = $('#log'); if (l) l.textContent = 'Ada kendala: ' + e.message; });
+
+/* ---------- Data papan ---------- */
+const LADDERS = { 3:22, 5:8, 11:26, 20:29, 27:56, 36:44, 51:67, 71:91 };
+const SNAKES  = { 17:4, 19:7, 21:9, 54:34, 62:18, 87:24, 93:73, 95:75, 98:79 };
+const SNAKE_TEXT = {
+  17: ['Pembatasan pendapat', 'Ketua diskusi hanya memberi kesempatan kepada teman dekat. Hak murid lain untuk berpendapat jadi terabaikan (Pasal 28E ayat (3)).'],
+  19: ['Perundungan digital', 'Perbedaan pendapat dibalas dengan ejekan di media sosial. Ini melanggar hak atas kehormatan (Pasal 28G ayat (1)).'],
+  21: ['Penyebaran informasi palsu', 'Tangkapan layar disebarkan tanpa memeriksa sumber, lalu menimbulkan keresahan (Pasal 28F dan 28J).'],
+  54: ['Penolakan kritik', 'Kritik anggota dianggap perlawanan dan diabaikan. Keputusan jadi tidak demokratis.'],
+  62: ['Perundungan digital', 'Komentar kasar dan ajakan menyerang akun seseorang merugikan korban.'],
+  87: ['Penyebaran data pribadi', 'Nomor telepon dan foto seseorang disebarkan untuk menekan orang lain (Pasal 28G ayat (1)).'],
+  93: ['Penolakan kritik', 'Pengurus menghapus komentar kritik dan mengeluarkan anggota dari grup.'],
+  95: ['Pembatasan pendapat', 'Keputusan diambil sepihak tanpa musyawarah dengan anggota.'],
+  98: ['Penyebaran data pribadi', 'Perselisihan di media sosial dibalas dengan membuka identitas orang lain.']
+};
+
+const QUIZ = [
+  { q:'Dalam sebuah musyawarah kelas, ketua kelas hanya memberikan kesempatan kepada teman dekatnya untuk berbicara. Berdasarkan prinsip demokrasi, permasalahan utamanya adalah ....', o:['ketua kelas berhak menentukan siapa yang boleh berbicara','perbedaan pendapat dapat menghambat musyawarah','tidak adanya persamaan kesempatan bagi seluruh murid untuk menyampaikan pendapat','murid sebaiknya mengikuti keputusan tanpa tanggapan','musyawarah hanya boleh dilakukan murid yang sependapat'], k:2, why:'Persamaan kesempatan berpendapat adalah prinsip demokrasi yang dilanggar.' },
+  { q:'Seorang murid mengunggah kritik terhadap kebijakan sekolah, lalu murid lain menghina dan menyebarkan fotonya. Tindakan itu bertentangan dengan demokrasi karena ....', o:['kritik harus disampaikan secara tertutup','kebebasan berpendapat memberi hak untuk menghina','perbedaan pendapat harus dihindari','kebebasan berpendapat harus disertai penghormatan terhadap hak dan martabat orang lain','media sosial tidak boleh dipakai berpendapat'], k:3, why:'Kebebasan berpendapat selalu disertai tanggung jawab dan penghormatan terhadap hak orang lain (Pasal 28J).' },
+  { q:'Beredar tangkapan layar di grup kelas tentang kebijakan sekolah yang belum jelas kebenarannya. Tindakan paling tepat untuk menjaga perilaku demokratis adalah ....', o:['menyebarkannya ke grup lain','langsung mempercayainya karena dikirim teman','menghapusnya tanpa mencari penjelasan','membiarkannya berkembang','memeriksa kebenarannya melalui sumber resmi sebelum menyebarkan'], k:4, why:'Hak memperoleh informasi (Pasal 28F) disertai tanggung jawab untuk memastikan kebenarannya.' },
+  { q:'Pengurus organisasi sekolah memutuskan kegiatan tanpa melibatkan anggota, lalu menolak kritik anggota. Penilaian yang paling tepat adalah ....', o:['sudah tepat karena pengurus berwenang mengambil seluruh keputusan','kurang demokratis karena keputusan seharusnya mempertimbangkan partisipasi anggota','tepat karena kritik menghambat kegiatan','demokratis karena keputusan dibuat oleh pengurus','tidak masalah selama kegiatan berjalan'], k:1, why:'Keputusan demokratis dibuat melalui musyawarah yang melibatkan anggota.' },
+  { q:'Sekolah ingin membangun budaya demokratis di media sosial dengan menghadapi hoaks, perundungan digital, dan penyebaran data pribadi. Program yang paling tepat adalah ....', o:['melarang seluruh murid memakai media sosial tanpa melibatkan mereka','membatasi kritik terhadap kebijakan sekolah','membuat kesepakatan bersama, edukasi literasi digital, verifikasi informasi, dan pelaporan yang aman','menyerahkan semua urusan kepada ketua kelas','memberi kebebasan menyebarkan informasi tanpa aturan'], k:2, why:'Program ini melibatkan murid, mendidik, dan melindungi korban tanpa menghapus kebebasan berpendapat.' },
+  { q:'Seorang murid berpendapat bahwa kebebasan berpendapat berarti boleh menyampaikan apa saja tanpa batas. Pendapat itu paling tepat dikoreksi dengan ketentuan bahwa ....', o:['Pasal 28J menghapus seluruh hak berpendapat','Pasal 28 tidak berlaku di ruang digital','Pasal 28G ayat (1) hanya berlaku bagi pejabat','Pasal 28J tidak berkaitan dengan kebebasan berpendapat','Pasal 28J ayat (2) menegaskan hak dapat dibatasi dengan undang-undang untuk menghormati hak orang lain'], k:4, why:'Pasal 28J ayat (2) memberi dasar pembatasan hak dengan undang-undang, salah satunya untuk menghormati hak orang lain.' },
+  { q:'Seorang murid hanya membagikan informasi yang sudah ia pastikan dari sumber resmi sekolah. Tindakannya paling sesuai dengan semangat Pasal 28F karena ....', o:['hak memperoleh informasi tidak perlu diperiksa','hak memperoleh dan menyampaikan informasi disertai tanggung jawab menyampaikan yang benar','informasi hanya boleh diperoleh dari guru','informasi yang banyak dibagikan pasti benar','hak berkomunikasi hanya berlaku bagi orang dewasa'], k:1, why:'Pasal 28F memberi hak atas informasi, dan hak itu menuntut tanggung jawab.' },
+  { q:'Kelompok X ingin langsung voting tanpa diskusi, sedangkan kelompok Y meminta diskusi dulu. Berdasarkan sila keempat, penilaian yang paling tepat adalah ....', o:['usulan X lebih sesuai karena paling cepat','usulan Y lebih sesuai karena musyawarah bertujuan mencari mufakat dan memberi ruang pendapat berbeda','kedua usulan tidak sesuai karena keputusan harus diambil guru','kedua usulan sama-sama tidak demokratis','voting tidak pernah boleh dilakukan'], k:1, why:'Sila keempat menekankan musyawarah untuk mencapai mufakat.' },
+  { q:'Seorang murid menyebarkan foto dan nomor telepon temannya ke grup lain sebagai "pelajaran" karena temannya sering menyindir. Penilaian yang paling tepat adalah ....', o:['demokratis karena bertujuan memberi pelajaran','wajar karena temannya lebih dahulu menyindir','tidak demokratis karena melanggar hak perlindungan diri pribadi, meskipun ada alasan menegur','demokratis karena foto di internet boleh dibagikan ulang','netral karena tidak ada aturan tertulis yang melarangnya'], k:2, why:'Pasal 28G ayat (1) melindungi data pribadi dan kehormatan, sehingga alasan menegur tidak membenarkannya.' },
+  { q:'Wali kelas ingin membuat aturan grup kelas agar tidak ada perundungan dan hoaks, tetapi murid tetap bebas berpendapat. Rancangan yang paling tepat adalah ....', o:['membuat grup tanpa aturan','menghapus seluruh akun media sosial murid','menunjuk satu murid sebagai sensor tunggal','menyusun kode etik bersama, tim verifikasi informasi, dan saluran pelaporan yang aman bagi korban','melarang semua kritik agar grup tenang'], k:3, why:'Kode etik yang disepakati, verifikasi, dan pelaporan yang aman menjawab kedua kebutuhan sekaligus.' }
+];
+let qPool = [];
+function nextQuestion() {
+  if (qPool.length === 0) qPool = QUIZ.map((_, i) => i).sort(() => Math.random() - .5);
+  return QUIZ[qPool.pop()];
+}
+
+/* ---------- Status global ---------- */
+const COLORS = ['#e63946', '#1d8cf8', '#f4a261', '#2a9d8f'];
+const NAMES_DEFAULT = ['Kelompok 1', 'Kelompok 2', 'Kelompok 3', 'Kelompok 4'];
+const stage = $('#stage');
+let HAS3D = false, scene = null, camera = null, renderer = null, controls = null, dice = null;
+let faceQuat = null, roll = null, lastT = 0;
+let players = [], turn = 0, phase = 'setup', rolling = false;
+
+// posisi kotak n (1..100) -> kolom x dan baris y (0 = atas)
+function pos(n) {
+  const r = Math.floor((n - 1) / 10);
+  const c0 = (n - 1) % 10;
+  const c = r % 2 === 0 ? c0 : 9 - c0;
+  return { x: c, y: 9 - r };
+}
+function tileCenter(n) { const p = pos(n); return new THREE.Vector3(p.x - 4.5, 0.15, p.y - 4.5); }
+function tokenTarget(p, i) {
+  const c = tileCenter(p.pos);
+  c.x += (i % 2) * 0.36 - 0.18;
+  c.z += Math.floor(i / 2) * 0.36 - 0.18;
+  return c;
+}
+
+/* ---------- Dadu: 3D jika tersedia, jika tidak langsung diacak ---------- */
+function rollDice(v, done) {
+  if (!HAS3D) { setTimeout(() => done(v), 500); return; }
+  roll = { t: 0, dur: 1.2, start: dice.quaternion.clone(), target: faceQuat(v), done, v,
+    axis: new THREE.Vector3(Math.random() - .5, Math.random() - .5, Math.random() - .5).normalize() };
+}
+
+/* ---------- Bidak ---------- */
+function moveToken(p, i) {
+  if (!HAS3D || !p.obj) return;
+  p.from = p.obj.position.clone();
+  p.to = tokenTarget(p, i);
+  p.anim = 0;
+}
+function updateTokens(dt) {
+  players.forEach(p => {
+    if (!p.obj || p.anim === undefined || p.anim >= 1) return;
+    p.anim = Math.min(1, p.anim + dt / 0.6);
+    const e = p.anim * p.anim * (3 - 2 * p.anim);
+    p.obj.position.set(
+      p.from.x + (p.to.x - p.from.x) * e,
+      0.15 + Math.sin(Math.PI * e) * 0.7,
+      p.from.z + (p.to.z - p.from.z) * e
+    );
+  });
+}
+
+/* ---------- Tombol dan alur permainan (selalu terpasang, walau 3D gagal) ---------- */
+function log(t) { $('#log').textContent = t; }
+function updateTurn() {
+  const p = players[turn];
+  $('#turnTag').style.background = COLORS[turn];
+  $('#turnInfo').innerHTML = `<b>${p.name}</b> &middot; kotak ${p.pos}`;
+  $('#btnRoll').disabled = false;
+}
+
+$('#btnStart').addEventListener('click', () => {
+  const n = +$('#nPlayers').value;
+  players.forEach(p => { if (p.obj && scene) scene.remove(p.obj); });
+  players = Array.from({ length: n }, (_, i) => ({ name: NAMES_DEFAULT[i], pos: 1, obj: HAS3D ? makeToken(i) : null }));
+  if (HAS3D) players.forEach((p, i) => { const t = tokenTarget(p, i); p.obj.position.set(t.x, 0.15, t.z); });
+  turn = 0; phase = 'roll'; rolling = false;
+  $('#setup').hidden = true; $('#play').hidden = false;
+  updateTurn();
+  log('Lempar dadu untuk memulai.');
+});
+
+$('#btnRoll').addEventListener('click', () => {
+  if (phase !== 'roll' || rolling || roll) return;
+  rolling = true;
+  $('#btnRoll').disabled = true;
+  const d = 1 + Math.floor(Math.random() * 6);
+  rollDice(d, (v) => {
+    const p = players[turn];
+    if (p.pos + v > 100) {
+      log(`${p.name} mendapat ${v}, tetapi harus tepat di kotak 100 untuk menang. Tetap di kotak ${p.pos}.`);
+      endTurn(); return;
+    }
+    p.pos += v;
+    moveToken(p, turn);
+    log(`${p.name} mendapat ${v}, pindah ke kotak ${p.pos}.`);
+    setTimeout(checkTile, 700);
+  });
+});
+
+function checkTile() {
+  const p = players[turn];
+  if (p.pos === 100) { win(p); return; }
+  if (LADDERS[p.pos]) { phase = 'quiz'; openQuiz(p, LADDERS[p.pos]); return; }
+  if (SNAKES[p.pos]) {
+    const from = p.pos, to = SNAKES[from];
+    const [title, text] = SNAKE_TEXT[from];
+    showCard(`<span class="snake-tag">Kepala ular di kotak ${from}</span>
+      <h2 style="margin-top:10px">${title}</h2>
+      <p>${text}</p>
+      <p>Kamu turun ke kotak <b>${to}</b>.</p>
+      <div class="row"><button class="primary" id="ok">Lanjut</button></div>`, () => {
+      p.pos = to; moveToken(p, turn);
+      log(`${p.name} turun ke kotak ${to}.`);
+      setTimeout(endTurn, 700);
+    });
+    return;
+  }
+  endTurn();
+}
+
+function openQuiz(p, dest) {
+  const item = nextQuestion();
+  const letters = ['A','B','C','D','E'];
+  showCard(`<span class="snake-tag" style="background:#d8f3dc;color:#1b4332">Tangga di kotak ${p.pos}</span>
+    <h2 style="margin-top:10px">${p.name}, jawab untuk naik ke kotak ${dest}</h2>
+    <p>${item.q}</p><div class="opts" id="opts"></div><div id="fb"></div><div id="nx"></div>`, null);
+  item.o.forEach((t, i) => {
+    const b = document.createElement('button');
+    b.textContent = letters[i] + '. ' + t;
+    b.addEventListener('click', () => {
+      document.querySelectorAll('#opts button').forEach(x => x.disabled = true);
+      const ok = i === item.k;
+      $('#fb').innerHTML = `<div class="fb ${ok ? 'ok' : 'bad'}"><b>${ok ? 'Benar!' : 'Belum tepat.'}</b> Jawaban: ${letters[item.k]}. ${item.why}</div>`;
+      $('#nx').innerHTML = '<div class="row"><button class="primary" id="ok">Lanjut</button></div>';
+      $('#ok').addEventListener('click', () => {
+        closeCard();
+        if (ok) { p.pos = dest; moveToken(p, turn); log(`${p.name} benar dan naik tangga ke kotak ${dest}!`); }
+        else log(`${p.name} belum tepat, tetap di kotak ${p.pos}.`);
+        setTimeout(() => { if (p.pos === 100) win(p); else endTurn(); }, 800);
+      });
+    });
+    $('#opts').appendChild(b);
+  });
+}
+
+function showCard(html, onClose) {
+  $('#card').innerHTML = html;
+  $('#modal').hidden = false;
+  if (onClose) $('#ok').addEventListener('click', () => { closeCard(); onClose(); });
+}
+function closeCard() { $('#modal').hidden = true; }
+
+function endTurn() {
+  rolling = false;
+  phase = 'roll';
+  turn = (turn + 1) % players.length;
+  updateTurn();
+}
+
+function win(p) {
+  phase = 'end'; rolling = false;
+  showCard(`<span class="snake-tag" style="background:#ffe8a3;color:#7f5300">Pemenang</span>
+    <h2 style="margin-top:10px">${p.name} menang!</h2>
+    <p>Mereka mencapai kotak 100. Ingat, kemenangan di kelas juga berarti semua orang didengar dan saling menghormati.</p>
+    <div class="row"><button class="primary" id="ok">Main Lagi</button></div>`, () => {
+    players.forEach((x, i) => { x.pos = 1; moveToken(x, i); });
+    turn = 0; phase = 'roll';
+    updateTurn(); log('Permainan baru dimulai.');
+  });
+}
+
+/* ---------- Scene 3D (dibuat hanya jika library dan WebGL tersedia) ---------- */
+function makeToken(i) {
+  const g = new THREE.Group();
+  const m = new THREE.MeshStandardMaterial({ color: COLORS[i], roughness: .35, metalness: .05 });
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.27, 0.42, 20), m);
+  body.position.y = 0.21; body.castShadow = true;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 20, 16), m);
+  head.position.y = 0.55; head.castShadow = true;
+  g.add(body, head);
+  scene.add(g);
+  return g;
+}
+
+function init3D() {
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xfdf1dc);
+  scene.fog = new THREE.Fog(0xfdf1dc, 26, 48);
+
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  stage.appendChild(renderer.domElement);
+
+  camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
+  camera.position.set(0, 13.5, 13);
+  controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.target.set(0, 0, 1);
+  controls.enableDamping = true;
+  controls.minDistance = 9;
+  controls.maxDistance = 26;
+  controls.maxPolarAngle = Math.PI / 2.05;
+  controls.update();
+
+  scene.add(new THREE.HemisphereLight(0xfff6e5, 0xb9c9a8, 0.9));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.9);
+  sun.position.set(6, 14, 8);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 11, bottom: -11, near: 1, far: 40 });
+  scene.add(sun);
+
+  function resize() {
+    const w = stage.clientWidth, h = stage.clientHeight;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: 0xf1dfbf, roughness: 1 }));
+  ground.rotation.x = -Math.PI / 2; ground.position.y = -0.24; ground.receiveShadow = true;
+  scene.add(ground);
+  const wood = new THREE.Mesh(new THREE.BoxGeometry(10.5, 0.3, 10.5), new THREE.MeshStandardMaterial({ color: 0x8b5e3c, roughness: .6 }));
+  wood.position.y = -0.13; wood.receiveShadow = true; wood.castShadow = true;
+  scene.add(wood);
+
+  function labelTexture(n) {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+    const ctx = cv.getContext('2d');
+    ctx.clearRect(0, 0, 128, 128);
+    ctx.fillStyle = '#1d2433'; ctx.font = 'bold 60px system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(n), 64, 68);
+    return new THREE.CanvasTexture(cv);
+  }
+
+  const tileGeo = new THREE.BoxGeometry(0.94, 0.3, 0.94);
+  for (let n = 1; n <= 100; n++) {
+    const p = pos(n);
+    let color;
+    if (n === 1) color = 0xffd166;
+    else if (n === 100) color = 0xef476f;
+    else color = (p.x + p.y) % 2 === 0 ? 0xbfe5b0 : 0xfff1d0;
+    const m = new THREE.Mesh(tileGeo, new THREE.MeshStandardMaterial({ color, roughness: .55 }));
+    const c = tileCenter(n);
+    m.position.set(c.x, 0, c.z);
+    m.castShadow = true; m.receiveShadow = true;
+    scene.add(m);
+    const label = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.7),
+      new THREE.MeshBasicMaterial({ map: labelTexture(n), transparent: true, depthWrite: false }));
+    label.rotation.x = -Math.PI / 2;
+    label.position.set(c.x, 0.156, c.z);
+    scene.add(label);
+  }
+
+  function placeCyl(p1, p2, radius, color) {
+    const dir = new THREE.Vector3().subVectors(p2, p1);
+    const len = dir.length();
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, len, 8),
+      new THREE.MeshStandardMaterial({ color, roughness: .6 }));
+    mesh.position.copy(p1).add(p2).multiplyScalar(0.5);
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+    mesh.castShadow = true;
+    scene.add(mesh);
+  }
+  function drawLadder(a, b) {
+    const A = tileCenter(a).setY(0.18), B = tileCenter(b).setY(0.18);
+    const dir = new THREE.Vector3().subVectors(B, A);
+    const perp = new THREE.Vector3(-dir.z, 0, dir.x).normalize().multiplyScalar(0.16);
+    placeCyl(A.clone().add(perp), B.clone().add(perp), 0.04, 0xb9782e);
+    placeCyl(A.clone().sub(perp), B.clone().sub(perp), 0.04, 0xb9782e);
+    for (let i = 1; i <= 6; i++) {
+      const c = A.clone().lerp(B, i / 7);
+      placeCyl(c.clone().sub(perp), c.clone().add(perp), 0.025, 0xf0c27b);
+    }
+  }
+  function drawSnake(h, t) {
+    const S = tileCenter(h).setY(0.2), E = tileCenter(t).setY(0.2);
+    const dir = new THREE.Vector3().subVectors(E, S);
+    const perp = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
+    const curve = new THREE.CatmullRomCurve3([
+      S.clone(),
+      S.clone().lerp(E, .33).add(perp.clone().multiplyScalar(.9)).setY(.7),
+      S.clone().lerp(E, .66).sub(perp.clone().multiplyScalar(.9)).setY(.7),
+      E.clone()
+    ]);
+    const body = new THREE.Mesh(new THREE.TubeGeometry(curve, 90, 0.09, 10, false),
+      new THREE.MeshStandardMaterial({ color: 0x2e8b57, roughness: .5 }));
+    body.castShadow = true; scene.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 18, 14), new THREE.MeshStandardMaterial({ color: 0xe63946, roughness: .4 }));
+    head.position.copy(S).add(new THREE.Vector3(0, 0.08, 0)); head.castShadow = true; scene.add(head);
+    [-1, 1].forEach(side => {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      eye.position.copy(head.position).add(new THREE.Vector3(side * 0.08, 0.1, 0.12));
+      scene.add(eye);
+    });
+  }
+  Object.entries(LADDERS).forEach(([a, b]) => drawLadder(+a, +b));
+  Object.entries(SNAKES).forEach(([h, t]) => drawSnake(+h, +t));
+
+  // dadu
+  const UP = new THREE.Vector3(0, 1, 0);
+  const NORMALS = [new THREE.Vector3(1,0,0), new THREE.Vector3(-1,0,0), new THREE.Vector3(0,1,0), new THREE.Vector3(0,-1,0), new THREE.Vector3(0,0,1), new THREE.Vector3(0,0,-1)];
+  const FACE_VALS = [3, 4, 1, 6, 2, 5];
+  const PIP_POS = { 1:[[.5,.5]], 2:[[.27,.27],[.73,.73]], 3:[[.27,.27],[.5,.5],[.73,.73]], 4:[[.27,.27],[.73,.27],[.27,.73],[.73,.73]], 5:[[.27,.27],[.73,.27],[.5,.5],[.27,.73],[.73,.73]], 6:[[.27,.25],[.73,.25],[.27,.5],[.73,.5],[.27,.75],[.73,.75]] };
+  function faceTexture(v) {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+    const ctx = cv.getContext('2d');
+    const g = ctx.createLinearGradient(0, 0, 256, 256);
+    g.addColorStop(0, '#fff7e6'); g.addColorStop(1, '#ffe2b8');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 256, 256);
+    ctx.strokeStyle = '#e63946'; ctx.lineWidth = 10; ctx.strokeRect(8, 8, 240, 240);
+    ctx.fillStyle = '#e63946';
+    PIP_POS[v].forEach(([x, y]) => { ctx.beginPath(); ctx.arc(x * 256, y * 256, 22, 0, Math.PI * 2); ctx.fill(); });
+    return new THREE.CanvasTexture(cv);
+  }
+  dice = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 1.2), FACE_VALS.map(v => new THREE.MeshStandardMaterial({ map: faceTexture(v), roughness: .35 })));
+  dice.position.set(0, 0.6, 7.6);
+  dice.castShadow = true;
+  scene.add(dice);
+  const IDX = {};
+  FACE_VALS.forEach((v, i) => IDX[v] = i);
+  faceQuat = v => new THREE.Quaternion().setFromUnitVectors(NORMALS[IDX[v]], UP);
+
+  lastT = performance.now();
+  requestAnimationFrame(loop);
+}
+
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+  controls.update();
+  updateTokens(dt);
+  if (roll) {
+    roll.t += dt / roll.dur;
+    const tt = Math.min(1, roll.t);
+    const e = 1 - Math.pow(1 - tt, 3);
+    const q = roll.start.clone().slerp(roll.target, e);
+    const spin = new THREE.Quaternion().setFromAxisAngle(roll.axis, (1 - e) * Math.PI * 6);
+    dice.quaternion.copy(q.multiply(spin));
+    dice.position.y = 0.6 + Math.sin(Math.PI * tt) * 1.4;
+    if (tt >= 1) {
+      dice.quaternion.copy(roll.target);
+      dice.position.y = 0.6;
+      const done = roll.done, v = roll.v;
+      roll = null; done(v);
+    }
+  }
+  renderer.render(scene, camera);
+  requestAnimationFrame(loop);
+}
+
+// Coba buat 3D. Jika gagal (library belum termuat atau WebGL tidak tersedia), permainan tetap jalan.
+try {
+  if (typeof THREE === 'undefined' || typeof THREE.OrbitControls === 'undefined') throw new Error('library 3D belum termuat');
+  init3D();
+  HAS3D = true;
+} catch (err) {
+  HAS3D = false;
+  stage.innerHTML = '<div class="fallback">Tampilan 3D tidak bisa dibuka di perangkat ini. Permainan tetap bisa dimainkan lewat tombol di bawah.</div>';
+  console.warn('3D gagal:', err);
+}
+</script>
+</body>
+</html>
