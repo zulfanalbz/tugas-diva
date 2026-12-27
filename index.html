@@ -313,7 +313,7 @@ function initAudio() {
     try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; }
     master = AC.createGain(); master.gain.value = $('#vol').value / 100 * 0.9; master.connect(AC.destination);
     musicGain = AC.createGain(); musicGain.gain.value = 0; musicGain.connect(master);
-    [[55, 'sawtooth', 0.035], [58.5, 'sine', 0.05], [82.4, 'triangle', 0.02]].forEach(([f, type, g]) => {
+    [[55, 'sawtooth', 0.12], [58.5, 'sine', 0.15], [82.4, 'triangle', 0.08]].forEach(([f, type, g]) => {
       const o = AC.createOscillator(), og = AC.createGain(), lp = AC.createBiquadFilter();
       o.type = type; o.frequency.value = f; og.gain.value = g;
       lp.type = 'lowpass'; lp.frequency.value = 260;
@@ -338,7 +338,8 @@ function scheduleHeart() {
 }
 function updateMusic() {
   if (!musicGain) return;
-  const want = (musicOn && state && state.status === 'playing') ? 0.35 : 0;
+  const want = (musicOn && state && state.status === 'playing') ? 0.6 : 0;
+  if (want > 0 && AC.state === 'suspended') AC.resume();
   if (want !== musicLevel) { musicLevel = want; musicGain.gain.setTargetAtTime(want, AC.currentTime, 0.3); }
 }
 function noiseBuf(dur) {
