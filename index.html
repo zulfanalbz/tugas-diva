@@ -73,7 +73,7 @@
 
   <div class="panel" id="board" hidden>
     <p><span class="turn" id="turnTag">Giliran</span> <span id="turnInfo"></span></p>
-    <div class="row"><button class="warm" id="btnRoll">Lempar Dadu</button><button id="btnEnd" hidden>Akhiri &amp; Lihat Nilai</button></div>
+    <div class="row"><button class="warm" id="btnRoll">Lempar Dadu</button><button id="btnEnd" hidden>Akhiri &amp; Lihat Nilai</button><button id="btnResult" hidden>Lihat Nilai</button></div>
     <p class="log" id="log"></p>
     <div id="standings" style="margin-top:8px"></div>
     <p class="sub" style="margin-top:8px"><span class="code" id="codeLbl2"></span></p>
@@ -96,18 +96,22 @@ const MAX_PLAYERS = 24;
 const COLOR = i => `hsl(${(i * 137.508) % 360} 70% 50%)`;
 
 /* ---------- Data papan ---------- */
-const LADDERS = { 3:22, 5:8, 11:26, 20:29, 27:56, 36:44, 51:67, 71:91 };
-const SNAKES  = { 17:4, 19:7, 21:9, 54:34, 62:18, 87:24, 93:73, 95:75, 98:79 };
+const COLS = 12, ROWS = 12, GOAL = COLS * ROWS;
+const LADDERS = { 4:26, 9:31, 15:40, 22:50, 33:58, 41:79, 47:66, 61:80, 75:96, 84:100, 102:121, 115:133 };
+const SNAKES  = { 19:7, 28:12, 38:20, 54:36, 62:45, 70:52, 88:63, 97:77, 107:90, 120:101, 130:108, 140:118 };
 const SNAKE_TEXT = {
-  17: ['Pembatasan pendapat', 'Ketua diskusi hanya memberi kesempatan kepada teman dekat. Hak murid lain untuk berpendapat jadi terabaikan (Pasal 28E ayat (3)).'],
   19: ['Perundungan digital', 'Perbedaan pendapat dibalas dengan ejekan di media sosial. Ini melanggar hak atas kehormatan (Pasal 28G ayat (1)).'],
-  21: ['Penyebaran informasi palsu', 'Tangkapan layar disebarkan tanpa memeriksa sumber, lalu menimbulkan keresahan (Pasal 28F dan 28J).'],
+  28: ['Pembatasan pendapat', 'Usulan seorang siswa diabaikan karena dianggap tidak penting. Setiap warga berhak menyampaikan pendapat (Pasal 28E ayat (3)).'],
+  38: ['Penyebaran informasi palsu', 'Tangkapan layar disebarkan tanpa memeriksa sumber, lalu menimbulkan keresahan (Pasal 28F dan 28J).'],
   54: ['Penolakan kritik', 'Kritik anggota dianggap perlawanan dan diabaikan. Keputusan jadi tidak demokratis.'],
   62: ['Perundungan digital', 'Komentar kasar dan ajakan menyerang akun seseorang merugikan korban.'],
-  87: ['Penyebaran data pribadi', 'Nomor telepon dan foto seseorang disebarkan untuk menekan orang lain (Pasal 28G ayat (1)).'],
-  93: ['Penolakan kritik', 'Pengurus menghapus komentar kritik dan mengeluarkan anggota dari grup.'],
-  95: ['Pembatasan pendapat', 'Keputusan diambil sepihak tanpa musyawarah dengan anggota.'],
-  98: ['Penyebaran data pribadi', 'Perselisihan di media sosial dibalas dengan membuka identitas orang lain.']
+  70: ['Keputusan sepihak', 'Ketua kelas memutuskan kegiatan sendiri tanpa rapat dengan anggota kelas.'],
+  88: ['Penyebaran data pribadi', 'Nomor telepon dan foto seseorang disebarkan untuk menekan orang lain (Pasal 28G ayat (1)).'],
+  97: ['Pembatasan pendapat', 'Murid dilarang bicara di forum kelas tanpa alasan yang jelas.'],
+  107: ['Penolakan kritik', 'Kritik terhadap kegiatan dibalas dengan hukuman sepihak tanpa penjelasan.'],
+  120: ['Penyebaran informasi palsu', 'Kabar yang belum jelas sumbernya dibagikan ke grup sebagai fakta.'],
+  130: ['Perundungan digital', 'Teman yang berbeda pendapat diejek ramai-ramai di grup kelas.'],
+  140: ['Keputusan sepihak', 'Pengurus membuat keputusan tanpa mengundang anggota dalam musyawarah.']
 };
 
 const QUIZ = [
@@ -120,7 +124,27 @@ const QUIZ = [
   { q:'Pemilihan ketua OSIS merupakan contoh penerapan demokrasi di lingkungan ....', o:['Keluarga','Sekolah','Masyarakat','Negara'], k:1, why:'Pemilihan ketua OSIS berlangsung di lingkungan sekolah.' },
   { q:'Sikap yang tidak mencerminkan perilaku demokrasi adalah ....', o:['Menghargai pendapat teman','Bekerja sama dalam kelompok','Mengikuti hasil musyawarah','Memaksakan kehendak sendiri'], k:3, why:'Memaksakan kehendak sendiri bertentangan dengan semangat musyawarah dan demokrasi.' },
   { q:'Saat berdiskusi dalam kelompok, setiap anggota memiliki hak untuk ....', o:['Menyampaikan pendapat','Menguasai pembicaraan','Menolak semua pendapat','Memaksakan keputusan'], k:0, why:'Setiap anggota kelompok berhak menyampaikan pendapatnya dalam diskusi.' },
-  { q:'Manfaat menerapkan perilaku demokrasi di sekolah adalah ....', o:['Menimbulkan pertengkaran','Membuat siswa saling bermusuhan','Menciptakan kerukunan dan kebersamaan','Membuat siswa menjadi egois'], k:2, why:'Perilaku demokratis menciptakan kerukunan dan kebersamaan di lingkungan sekolah.' }
+  { q:'Manfaat menerapkan perilaku demokrasi di sekolah adalah ....', o:['Menimbulkan pertengkaran','Membuat siswa saling bermusuhan','Menciptakan kerukunan dan kebersamaan','Membuat siswa menjadi egois'], k:2, why:'Perilaku demokratis menciptakan kerukunan dan kebersamaan di lingkungan sekolah.' },
+  { q:'Hak setiap orang atas kebebasan berserikat, berkumpul, dan mengeluarkan pendapat dijamin dalam pasal ....', o:['Pasal 28A','Pasal 28E','Pasal 28H','Pasal 28J'], k:1, why:'Pasal 28E ayat (3) UUD NRI 1945 menjamin kebebasan berserikat, berkumpul, dan mengeluarkan pendapat.' },
+  { q:'Sikap yang sesuai dengan sila keempat Pancasila dalam rapat OSIS adalah ....', o:['Memutuskan sendiri agar cepat selesai','Mengutamakan musyawarah untuk mencapai mufakat','Memilih pendapat teman yang paling populer','Menghindari rapat agar tidak ada perbedaan'], k:1, why:'Sila keempat menekankan musyawarah untuk mencapai mufakat.' },
+  { q:'Warga sekolah mengajukan usulan kegiatan melalui kotak saran. Tindakan ini mencerminkan ....', o:['Sikap apatis','Partisipasi dalam kehidupan demokrasi','Pemaksaan kehendak','Ketidakpedulian terhadap sekolah'], k:1, why:'Menyampaikan usulan adalah bentuk partisipasi dalam kehidupan demokrasi.' },
+  { q:'Berikut yang termasuk hak warga negara dalam demokrasi adalah ....', o:['Memaksa orang lain sependapat','Menyampaikan pendapat secara bertanggung jawab','Menghina pihak yang berbeda pandangan','Menghindari aturan yang disepakati'], k:1, why:'Hak menyampaikan pendapat harus disertai tanggung jawab dan penghormatan kepada orang lain.' },
+  { q:'Kewajiban siswa dalam kelompok diskusi adalah ....', o:['Mendominasi pembicaraan','Menghormati giliran berbicara','Menolak pendapat yang tidak sesuai','Meninggalkan diskusi sebelum selesai'], k:1, why:'Menghormati giliran berbicara memberi kesempatan yang sama bagi setiap anggota.' },
+  { q:'Contoh sikap toleransi dalam demokrasi di sekolah adalah ....', o:['Menghina teman yang berbeda agama','Membiarkan teman beribadah sesuai keyakinannya','Mengucilkan teman yang berbeda pendapat','Memaksa teman mengikuti kegiatan keagamaan'], k:1, why:'Toleransi berarti menghormati keyakinan dan pilihan orang lain.' },
+  { q:'Ketika suara terbanyak tidak memperhatikan hak kelompok kecil, hal ini ....', o:['sesuai demokrasi karena mayoritas menang','tidak sesuai demokrasi karena hak minoritas harus dilindungi','boleh dilakukan asalkan disetujui guru','wajar karena suara terbanyak adalah kebenaran mutlak'], k:1, why:'Demokrasi menghormati keputusan mayoritas, tetapi tetap melindungi hak kelompok minoritas.' },
+  { q:'Peran pers dalam demokrasi adalah ....', o:['menyebarkan berita tanpa verifikasi','menyampaikan informasi yang benar dan berimbang kepada masyarakat','memihak kelompok tertentu','membatasi informasi agar masyarakat tenang'], k:1, why:'Pers berperan menyampaikan informasi yang benar dan berimbang kepada masyarakat.' },
+  { q:'Pemilihan umum di Indonesia dilaksanakan secara ....', o:['langsung, umum, bebas, dan rahasia','tertutup dan diwakilkan','berdasarkan penunjukan','hanya oleh kelompok tertentu'], k:0, why:'Pemilu dilaksanakan secara langsung, umum, bebas, dan rahasia (Pasal 22E ayat (1)).' },
+  { q:'Salah satu wujud partisipasi siswa dalam demokrasi sekolah adalah ....', o:['ikut memilih pengurus OSIS secara jujur','tidak peduli pada hasil pemilihan','menolak mengikuti pemilihan','memaksa teman memilih calon tertentu'], k:0, why:'Memilih secara jujur adalah bentuk partisipasi dalam demokrasi sekolah.' },
+  { q:'Kebebasan berpendapat harus dibatasi oleh ....', o:['kehendak penguasa','undang-undang untuk menghormati hak orang lain','pendapat mayoritas saja','keputusan pemimpin kelompok'], k:1, why:'Pasal 28J ayat (2) menegaskan pembatasan hak dilakukan dengan undang-undang untuk menghormati hak orang lain.' },
+  { q:'Ketua kelas mengajak teman menyelesaikan perbedaan pendapat lewat musyawarah. Sikap ini menunjukkan ....', o:['sikap otoriter','sikap demokratis','sikap individualis','sikap apatis'], k:1, why:'Menyelesaikan perbedaan lewat musyawarah adalah sikap demokratis.' },
+  { q:'Perilaku berikut yang mencerminkan kesetaraan di sekolah adalah ....', o:['Memberi kesempatan yang sama kepada semua siswa untuk berpendapat','Hanya siswa berprestasi yang boleh memimpin kelas','Membedakan perlakuan berdasarkan latar belakang keluarga','Memilih teman berdasarkan status sosial'], k:0, why:'Kesetaraan berarti setiap siswa memiliki kesempatan yang sama untuk berpendapat.' },
+  { q:'Dalam menerima keputusan kelas yang tidak disukai, sikap yang tepat adalah ....', o:['menghindari kelas','tetap menghormati dan mematuhi keputusan bersama','menghasut teman untuk menolak','menyampaikan protes dengan cara merusak'], k:1, why:'Keputusan bersama dihormati, sementara perbedaan pendapat dapat disampaikan dengan cara yang santun.' },
+  { q:'Penyebaran hoaks termasuk tindakan yang ....', o:['mendukung demokrasi karena menambah informasi','merugikan demokrasi karena menyesatkan masyarakat','netral dalam kehidupan sosial','wajar jika tidak merugikan siapa pun'], k:1, why:'Hoaks menyesatkan masyarakat dan merusak proses pengambilan keputusan yang demokratis.' },
+  { q:'Lembaga negara yang berwenang membentuk undang-undang bersama presiden adalah ....', o:['Mahkamah Agung','Dewan Perwakilan Rakyat','Badan Pemeriksa Keuangan','Komisi Pemilihan Umum'], k:1, why:'Dewan Perwakilan Rakyat bersama Presiden membentuk undang-undang.' },
+  { q:'Hak setiap warga negara untuk mendapatkan pendidikan dijamin dalam ....', o:['Pasal 28A','Pasal 31 ayat (1)','Pasal 28G ayat (1)','Pasal 28J ayat (2)'], k:1, why:'Pasal 31 ayat (1) UUD NRI 1945 menyatakan setiap warga negara berhak mendapat pendidikan.' },
+  { q:'Musyawarah mufakat sesuai sila keempat dilakukan dengan cara ....', o:['saling menghormati dan mengutamakan kepentingan bersama','memaksakan pendapat mayoritas','menghindari perbedaan pendapat','memutuskan secara sepihak'], k:0, why:'Musyawarah mufakat membutuhkan sikap saling menghormati dan mengutamakan kepentingan bersama.' },
+  { q:'Sikap berikut yang TIDAK mencerminkan demokrasi di sekolah adalah ....', o:['memberi kesempatan berpendapat','menghargai hasil pemungutan suara','menolak diskusi dan memaksakan keinginan','mematuhi tata tertib sekolah'], k:2, why:'Menolak diskusi dan memaksakan keinginan bertentangan dengan semangat demokrasi.' },
+  { q:'Sekolah mengadakan forum kelas rutin untuk menampung aspirasi siswa. Tujuan utamanya adalah ....', o:['menambah jam pelajaran','membangun komunikasi dua arah dan keputusan bersama','memperbanyak tugas siswa','membatasi kegiatan ekstrakurikuler'], k:1, why:'Forum kelas membangun komunikasi dua arah sehingga keputusan diambil bersama.' }
 ];
 
 /* ---------- Database (Firebase Realtime Database, lewat REST) ---------- */
@@ -213,13 +237,13 @@ function finish(s, i) {
   const p = s.players[i];
   p.rank = s.players.filter(x => x.rank).length + 1;
   s.quiz = null;
-  s.msg = `${p.name} sampai di kotak 100 dan mendapat peringkat ${p.rank}!`;
+  s.msg = `${p.name} sampai di kotak ${GOAL} dan mendapat peringkat ${p.rank}!`;
   if (s.players.every(x => x.rank)) { s.status = 'end'; s.phase = 'end'; s.msg = 'Semua kelompok sudah selesai.'; return s; }
   return nextTurn(s);
 }
 function afterMove(s, i) {
   const p = s.players[i];
-  if (p.pos === 100) return finish(s, i);
+  if (p.pos === GOAL) return finish(s, i);
   if (LADDERS[p.pos]) { s.phase = 'quiz'; s.quiz = { qi: Math.floor(Math.random() * QUIZ.length), dest: LADDERS[p.pos] }; s.msg = `${p.name} berhenti di pangkal tangga. Jawab soal untuk naik.`; return s; }
   if (SNAKES[p.pos]) { s.phase = 'snake'; s.msg = `${p.name} masuk kepala ular di kotak ${p.pos}.`; return s; }
   return nextTurn(s);
@@ -239,7 +263,7 @@ function doRoll() {
     const v = 1 + Math.floor(Math.random() * 6);
     const p = s.players[s.turn];
     s.roll = { id: ((s.roll && s.roll.id) || 0) + 1, v };
-    if (p.pos + v > 100) { s.msg = `${p.name} mendapat ${v}, harus tepat di kotak 100. Tetap di kotak ${p.pos}.`; return nextTurn(s); }
+    if (p.pos + v > GOAL) { s.msg = `${p.name} mendapat ${v}, harus tepat di kotak ${GOAL}. Tetap di kotak ${p.pos}.`; return nextTurn(s); }
     p.pos += v;
     s.msg = `${p.name} mendapat ${v}, pindah ke kotak ${p.pos}.`;
     return afterMove(s, s.turn);
@@ -313,6 +337,7 @@ function renderBoard() {
   $('#log').textContent = state.msg || '';
   $('#btnRoll').disabled = !(myTurn && state.phase === 'roll');
   $('#btnEnd').hidden = !(role === 'host' && state.status === 'playing');
+  $('#btnResult').hidden = state.status !== 'end';
   $('#standings').innerHTML = state.players.map((p, i) =>
     `<div class="chip"><span class="dot" style="background:${COLOR(i)}"></span>${esc(p.name)} &middot; kotak ${p.pos}${p.rank ? ` &middot; peringkat ${p.rank}` : ''}</div>`).join('');
   if (myTurn && state.phase === 'quiz' && state.quiz && modalSeq !== state.seq) openQuiz();
@@ -377,15 +402,16 @@ $('#btnJoin').onclick = () => joinRoom($('#inCode').value, $('#inName').value);
 $('#btnStart').onclick = doStart;
 $('#btnRoll').onclick = doRoll;
 $('#btnEnd').onclick = doEnd;
+$('#btnResult').onclick = showResults;
 
 /* ---------- Scene 3D ---------- */
 function pos(n) {
-  const r = Math.floor((n - 1) / 10);
-  const c0 = (n - 1) % 10;
-  const c = r % 2 === 0 ? c0 : 9 - c0;
-  return { x: c, y: 9 - r };
+  const r = Math.floor((n - 1) / COLS);
+  const c0 = (n - 1) % COLS;
+  const c = r % 2 === 0 ? c0 : COLS - 1 - c0;
+  return { x: c, y: ROWS - 1 - r };
 }
-function tileCenter(n) { const p = pos(n); return new THREE.Vector3(p.x - 4.5, 0.15, p.y - 4.5); }
+function tileCenter(n) { const p = pos(n); return new THREE.Vector3(p.x - (COLS - 1) / 2, 0.15, p.y - (ROWS - 1) / 2); }
 function layoutTarget(ps, i, n) {
   const c = tileCenter(ps);
   const cols = n > 4 ? 5 : 2, s = n > 4 ? 0.2 : 0.36;
@@ -447,12 +473,12 @@ function init3D() {
   stage.appendChild(renderer.domElement);
 
   camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
-  camera.position.set(0, 13.5, 13);
+  camera.position.set(0, 17, 15);
   controls = new THREE.OrbitControls(camera, renderer.domElement);
   controls.target.set(0, 0, 1);
   controls.enableDamping = true;
-  controls.minDistance = 9;
-  controls.maxDistance = 26;
+  controls.minDistance = 12;
+  controls.maxDistance = 32;
   controls.maxPolarAngle = Math.PI / 2.05;
   controls.update();
 
@@ -461,7 +487,7 @@ function init3D() {
   sun.position.set(6, 14, 8);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 11, bottom: -11, near: 1, far: 40 });
+  Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 50 });
   scene.add(sun);
 
   function resize() {
@@ -476,7 +502,7 @@ function init3D() {
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: 0xf1dfbf, roughness: 1 }));
   ground.rotation.x = -Math.PI / 2; ground.position.y = -0.24; ground.receiveShadow = true;
   scene.add(ground);
-  const wood = new THREE.Mesh(new THREE.BoxGeometry(10.5, 0.3, 10.5), new THREE.MeshStandardMaterial({ color: 0x8b5e3c, roughness: .6 }));
+  const wood = new THREE.Mesh(new THREE.BoxGeometry(COLS + 0.5, 0.3, ROWS + 0.5), new THREE.MeshStandardMaterial({ color: 0x8b5e3c, roughness: .6 }));
   wood.position.y = -0.13; wood.receiveShadow = true; wood.castShadow = true;
   scene.add(wood);
 
@@ -491,11 +517,11 @@ function init3D() {
   }
 
   const tileGeo = new THREE.BoxGeometry(0.94, 0.3, 0.94);
-  for (let n = 1; n <= 100; n++) {
+  for (let n = 1; n <= GOAL; n++) {
     const p = pos(n);
     let color;
     if (n === 1) color = 0xffd166;
-    else if (n === 100) color = 0xef476f;
+    else if (n === GOAL) color = 0xef476f;
     else color = (p.x + p.y) % 2 === 0 ? 0xbfe5b0 : 0xfff1d0;
     const m = new THREE.Mesh(tileGeo, new THREE.MeshStandardMaterial({ color, roughness: .55 }));
     const c = tileCenter(n);
