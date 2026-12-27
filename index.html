@@ -372,6 +372,7 @@ function stopTick() { if (tickTimer) { clearInterval(tickTimer); tickTimer = nul
 function show(id) { ['entry','lobby','board'].forEach(x => { $('#' + x).hidden = (x !== id); }); }
 
 function render() {
+  try { updateMusic(); } catch (e) {}
   if (!room || !state) { show('entry'); return; }
   $('#codeLbl').textContent = room;
   $('#codeLbl2').textContent = 'Kode ' + room;
@@ -380,14 +381,13 @@ function render() {
   syncTokens();
   if (state.roll) {
     if (lastRollId < 0) lastRollId = state.roll.id;
-    else if (state.roll.id !== lastRollId) { lastRollId = state.roll.id; sfxDice(); if (HAS3D) startRoll(state.roll.v); }
+    else if (state.roll.id !== lastRollId) { lastRollId = state.roll.id; sfxDice(); if (HAS3D) { try { startRoll(state.roll.v); } catch (e) {} } }
   }
   if (lastPhase !== null && state.phase !== lastPhase) {
     if (state.phase === 'quiz') sfxLadder();
     else if (state.phase === 'snake') sfxSnake();
   }
   lastPhase = state.phase;
-  updateMusic();
 }
 
 function renderLobby() {
