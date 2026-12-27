@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tugas Diva - Ular Tangga PPKn 3D</title>
-<meta name="claude:search" content="Permainan ular tangga 3D berwarna bertema Pendidikan Pancasila dan Kewarganegaraan untuk siswa SMA kelas XI tentang perilaku demokratis berdasarkan UUD NRI 1945. Pemain melempar dadu 3D, naik tangga dengan menjawab soal pilihan ganda, dan melihat contoh perilaku tidak demokratis saat masuk ke ular.">
+<meta name="claude:search" content="Permainan ular tangga 3D online bertema Pendidikan Pancasila dan Kewarganegaraan untuk siswa SMA kelas XI tentang perilaku demokratis. Guru membuat ruang, setiap kelompok bergabung dengan kode di HP masing-masing, lalu bermain bergiliran dengan soal PPKn.">
 <style>
   :root { --ink:#1d2433; --muted:#5b6474; --teal:#2a9d8f; --coral:#e76f51; --sun:#f4a261; --ok:#2a9d8f; --bad:#e63946; }
   * { box-sizing:border-box; }
@@ -12,7 +12,7 @@
   .wrap { max-width:620px; margin:0 auto; padding:14px; }
   h1 { font-size:22px; margin:4px 0 2px; color:#1d4e5f; }
   .sub { color:var(--muted); font-size:14px; margin:0 0 10px; }
-  #stage { width:100%; height:min(72vh, 520px); border-radius:18px; overflow:hidden; box-shadow:0 10px 30px rgba(29,36,51,.18); background:#fdf1dc; display:flex; align-items:center; justify-content:center; }
+  #stage { width:100%; height:min(60vh, 480px); border-radius:18px; overflow:hidden; box-shadow:0 10px 30px rgba(29,36,51,.18); background:#fdf1dc; display:flex; align-items:center; justify-content:center; }
   #stage canvas { display:block; width:100%; height:100%; }
   .panel { margin-top:12px; background:#fff; border-radius:16px; padding:14px; box-shadow:0 6px 18px rgba(29,36,51,.10); }
   .panel p { margin:6px 0; }
@@ -22,9 +22,14 @@
   button.primary { background:linear-gradient(135deg,var(--teal),#1d7a6f); color:#fff; box-shadow:0 4px 10px rgba(42,157,143,.35); }
   button.warm { background:linear-gradient(135deg,var(--sun),var(--coral)); color:#fff; }
   button:disabled { opacity:.45; cursor:default; transform:none; }
-  select { font:inherit; padding:8px 10px; border-radius:10px; border:1px solid #cfd8dc; }
+  input { font:inherit; padding:10px 12px; border-radius:10px; border:1px solid #cfd8dc; width:100%; margin-top:8px; }
+  hr { border:none; border-top:1px solid #e5ebee; margin:12px 0; }
   .turn { display:inline-flex; align-items:center; gap:8px; padding:6px 12px; border-radius:999px; color:#fff; font-weight:600; }
+  .code { font-weight:700; letter-spacing:2px; background:#fff3c4; padding:2px 10px; border-radius:8px; }
+  .chip { display:inline-flex; align-items:center; gap:6px; background:#f3f7f8; padding:4px 10px; border-radius:999px; margin:3px; font-size:14px; }
+  .dot { width:12px; height:12px; border-radius:50%; display:inline-block; }
   .log { font-size:14px; color:var(--muted); margin-top:8px; min-height:20px; }
+  .err { color:var(--bad); font-size:14px; min-height:18px; margin:6px 0 0; }
   .modal { position:fixed; inset:0; background:rgba(29,36,51,.55); display:flex; align-items:center; justify-content:center; padding:16px; z-index:10; }
   .modal[hidden] { display:none; }
   .card { background:#fff; max-width:500px; width:100%; max-height:90vh; overflow:auto; padding:20px; border-radius:18px; box-shadow:0 20px 50px rgba(0,0,0,.3); }
@@ -44,22 +49,34 @@
 <body>
 <div class="wrap">
   <h1>Tugas Diva: Ular Tangga PPKn 3D</h1>
-  <p class="sub">Putar kamera dengan geser atau seret mouse. Naik tangga harus menjawab soal PPKn. Masuk ke kepala ular, pelajari contoh perilaku tidak demokratis.</p>
+  <p class="sub">Guru membuat ruang, lalu setiap kelompok bergabung dengan kode di HP masing-masing. Permainan berjalan bergiliran.</p>
 
   <div id="stage"></div>
 
-  <div class="panel">
-    <div id="setup">
-      <p>Jumlah pemain:
-        <select id="nPlayers"></select>
-      </p>
-      <div class="row"><button class="primary" id="btnStart">Mulai Main</button></div>
-    </div>
-    <div id="play" hidden>
-      <p><span class="turn" id="turnTag">Giliran</span> <span id="turnInfo"></span></p>
-      <div class="row"><button class="warm" id="btnRoll">Lempar Dadu</button><button id="btnEnd">Akhiri &amp; Lihat Nilai</button></div>
-      <p class="log" id="log"></p>
-    </div>
+  <div class="panel" id="entry">
+    <div class="row"><button class="primary" id="btnCreate">Buat Ruang (Guru)</button></div>
+    <hr>
+    <p>Kelompok: masukkan kode ruang dari guru dan nama kelompok.</p>
+    <input id="inCode" placeholder="Kode ruang, misalnya K7MP" maxlength="6" autocapitalize="characters">
+    <input id="inName" placeholder="Nama kelompok, misalnya Kelompok 3" maxlength="30">
+    <div class="row"><button class="primary" id="btnJoin">Gabung</button></div>
+    <p class="err" id="entryErr"></p>
+  </div>
+
+  <div class="panel" id="lobby" hidden>
+    <p>Kode ruang: <span class="code" id="codeLbl"></span></p>
+    <p class="sub">Bagikan kode ini ke semua kelompok.</p>
+    <div id="plist"></div>
+    <div class="row"><button class="primary" id="btnStart">Mulai Permainan</button></div>
+    <p class="log" id="lobbyMsg"></p>
+  </div>
+
+  <div class="panel" id="board" hidden>
+    <p><span class="turn" id="turnTag">Giliran</span> <span id="turnInfo"></span></p>
+    <div class="row"><button class="warm" id="btnRoll">Lempar Dadu</button><button id="btnEnd" hidden>Akhiri &amp; Lihat Nilai</button></div>
+    <p class="log" id="log"></p>
+    <div id="standings" style="margin-top:8px"></div>
+    <p class="sub" style="margin-top:8px"><span class="code" id="codeLbl2"></span></p>
   </div>
 </div>
 
@@ -71,8 +88,12 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 window.addEventListener('error', e => { const l = $('#log'); if (l) l.textContent = 'Ada kendala: ' + e.message; });
-for (let n = 2; n <= 24; n++) $('#nPlayers').add(new Option(n + ' pemain', n));
+
+const FB = "https://tugas-diva-default-rtdb.asia-southeast1.firebasedatabase.app";
+const MAX_PLAYERS = 24;
+const COLOR = i => `hsl(${(i * 137.508) % 360} 70% 50%)`;
 
 /* ---------- Data papan ---------- */
 const LADDERS = { 3:22, 5:8, 11:26, 20:29, 27:56, 36:44, 51:67, 71:91 };
@@ -101,35 +122,263 @@ const QUIZ = [
   { q:'Saat berdiskusi dalam kelompok, setiap anggota memiliki hak untuk ....', o:['Menyampaikan pendapat','Menguasai pembicaraan','Menolak semua pendapat','Memaksakan keputusan'], k:0, why:'Setiap anggota kelompok berhak menyampaikan pendapatnya dalam diskusi.' },
   { q:'Manfaat menerapkan perilaku demokrasi di sekolah adalah ....', o:['Menimbulkan pertengkaran','Membuat siswa saling bermusuhan','Menciptakan kerukunan dan kebersamaan','Membuat siswa menjadi egois'], k:2, why:'Perilaku demokratis menciptakan kerukunan dan kebersamaan di lingkungan sekolah.' }
 ];
-const QUIZ_LAMA = [
-  { q:'Dalam sebuah musyawarah kelas, ketua kelas hanya memberikan kesempatan kepada teman dekatnya untuk berbicara. Berdasarkan prinsip demokrasi, permasalahan utamanya adalah ....', o:['ketua kelas berhak menentukan siapa yang boleh berbicara','perbedaan pendapat dapat menghambat musyawarah','tidak adanya persamaan kesempatan bagi seluruh murid untuk menyampaikan pendapat','murid sebaiknya mengikuti keputusan tanpa tanggapan','musyawarah hanya boleh dilakukan murid yang sependapat'], k:2, why:'Persamaan kesempatan berpendapat adalah prinsip demokrasi yang dilanggar.' },
-  { q:'Seorang murid mengunggah kritik terhadap kebijakan sekolah, lalu murid lain menghina dan menyebarkan fotonya. Tindakan itu bertentangan dengan demokrasi karena ....', o:['kritik harus disampaikan secara tertutup','kebebasan berpendapat memberi hak untuk menghina','perbedaan pendapat harus dihindari','kebebasan berpendapat harus disertai penghormatan terhadap hak dan martabat orang lain','media sosial tidak boleh dipakai berpendapat'], k:3, why:'Kebebasan berpendapat selalu disertai tanggung jawab dan penghormatan terhadap hak orang lain (Pasal 28J).' },
-  { q:'Beredar tangkapan layar di grup kelas tentang kebijakan sekolah yang belum jelas kebenarannya. Tindakan paling tepat untuk menjaga perilaku demokratis adalah ....', o:['menyebarkannya ke grup lain','langsung mempercayainya karena dikirim teman','menghapusnya tanpa mencari penjelasan','membiarkannya berkembang','memeriksa kebenarannya melalui sumber resmi sebelum menyebarkan'], k:4, why:'Hak memperoleh informasi (Pasal 28F) disertai tanggung jawab untuk memastikan kebenarannya.' },
-  { q:'Pengurus organisasi sekolah memutuskan kegiatan tanpa melibatkan anggota, lalu menolak kritik anggota. Penilaian yang paling tepat adalah ....', o:['sudah tepat karena pengurus berwenang mengambil seluruh keputusan','kurang demokratis karena keputusan seharusnya mempertimbangkan partisipasi anggota','tepat karena kritik menghambat kegiatan','demokratis karena keputusan dibuat oleh pengurus','tidak masalah selama kegiatan berjalan'], k:1, why:'Keputusan demokratis dibuat melalui musyawarah yang melibatkan anggota.' },
-  { q:'Sekolah ingin membangun budaya demokratis di media sosial dengan menghadapi hoaks, perundungan digital, dan penyebaran data pribadi. Program yang paling tepat adalah ....', o:['melarang seluruh murid memakai media sosial tanpa melibatkan mereka','membatasi kritik terhadap kebijakan sekolah','membuat kesepakatan bersama, edukasi literasi digital, verifikasi informasi, dan pelaporan yang aman','menyerahkan semua urusan kepada ketua kelas','memberi kebebasan menyebarkan informasi tanpa aturan'], k:2, why:'Program ini melibatkan murid, mendidik, dan melindungi korban tanpa menghapus kebebasan berpendapat.' },
-  { q:'Seorang murid berpendapat bahwa kebebasan berpendapat berarti boleh menyampaikan apa saja tanpa batas. Pendapat itu paling tepat dikoreksi dengan ketentuan bahwa ....', o:['Pasal 28J menghapus seluruh hak berpendapat','Pasal 28 tidak berlaku di ruang digital','Pasal 28G ayat (1) hanya berlaku bagi pejabat','Pasal 28J tidak berkaitan dengan kebebasan berpendapat','Pasal 28J ayat (2) menegaskan hak dapat dibatasi dengan undang-undang untuk menghormati hak orang lain'], k:4, why:'Pasal 28J ayat (2) memberi dasar pembatasan hak dengan undang-undang, salah satunya untuk menghormati hak orang lain.' },
-  { q:'Seorang murid hanya membagikan informasi yang sudah ia pastikan dari sumber resmi sekolah. Tindakannya paling sesuai dengan semangat Pasal 28F karena ....', o:['hak memperoleh informasi tidak perlu diperiksa','hak memperoleh dan menyampaikan informasi disertai tanggung jawab menyampaikan yang benar','informasi hanya boleh diperoleh dari guru','informasi yang banyak dibagikan pasti benar','hak berkomunikasi hanya berlaku bagi orang dewasa'], k:1, why:'Pasal 28F memberi hak atas informasi, dan hak itu menuntut tanggung jawab.' },
-  { q:'Kelompok X ingin langsung voting tanpa diskusi, sedangkan kelompok Y meminta diskusi dulu. Berdasarkan sila keempat, penilaian yang paling tepat adalah ....', o:['usulan X lebih sesuai karena paling cepat','usulan Y lebih sesuai karena musyawarah bertujuan mencari mufakat dan memberi ruang pendapat berbeda','kedua usulan tidak sesuai karena keputusan harus diambil guru','kedua usulan sama-sama tidak demokratis','voting tidak pernah boleh dilakukan'], k:1, why:'Sila keempat menekankan musyawarah untuk mencapai mufakat.' },
-  { q:'Seorang murid menyebarkan foto dan nomor telepon temannya ke grup lain sebagai "pelajaran" karena temannya sering menyindir. Penilaian yang paling tepat adalah ....', o:['demokratis karena bertujuan memberi pelajaran','wajar karena temannya lebih dahulu menyindir','tidak demokratis karena melanggar hak perlindungan diri pribadi, meskipun ada alasan menegur','demokratis karena foto di internet boleh dibagikan ulang','netral karena tidak ada aturan tertulis yang melarangnya'], k:2, why:'Pasal 28G ayat (1) melindungi data pribadi dan kehormatan, sehingga alasan menegur tidak membenarkannya.' },
-  { q:'Wali kelas ingin membuat aturan grup kelas agar tidak ada perundungan dan hoaks, tetapi murid tetap bebas berpendapat. Rancangan yang paling tepat adalah ....', o:['membuat grup tanpa aturan','menghapus seluruh akun media sosial murid','menunjuk satu murid sebagai sensor tunggal','menyusun kode etik bersama, tim verifikasi informasi, dan saluran pelaporan yang aman bagi korban','melarang semua kritik agar grup tenang'], k:3, why:'Kode etik yang disepakati, verifikasi, dan pelaporan yang aman menjawab kedua kebutuhan sekaligus.' }
-];
-let qPool = [];
-function nextQuestion() {
-  if (qPool.length === 0) qPool = QUIZ.map((_, i) => i).sort(() => Math.random() - .5);
-  return QUIZ[qPool.pop()];
+
+/* ---------- Database (Firebase Realtime Database, lewat REST) ---------- */
+const roomUrl = id => `${FB}/rooms/${id}.json`;
+function norm(s) { if (!s) return null; s.players = Array.isArray(s.players) ? s.players : Object.values(s.players || {}); return s; }
+async function getRoom(id) { const r = await fetch(roomUrl(id)); if (!r.ok) throw new Error('db ' + r.status); return norm(await r.json()); }
+async function putRoom(id, s) { const r = await fetch(roomUrl(id), { method:'PUT', body: JSON.stringify(s) }); if (!r.ok) throw new Error('db ' + r.status); }
+
+/* ---------- Status ---------- */
+const stage = $('#stage');
+let room = null, role = null, myIdx = -1, state = null, lastSeq = -1, busy = false;
+let lastRollId = -1, modalSeq = -1, snakeSeq = -1, resultsShown = false;
+let HAS3D = false, scene = null, camera = null, renderer = null, controls = null, dice = null, faceQuat = null, rollAnim = null, lastT = 0;
+let tokens = [];
+
+function save() { try { localStorage.setItem('ularTangga', JSON.stringify({ room, role, myIdx })); } catch (e) {} }
+function forget() { try { localStorage.removeItem('ularTangga'); } catch (e) {} }
+function makeCode() { const ch = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c = ''; for (let i = 0; i < 4; i++) c += ch[Math.floor(Math.random() * ch.length)]; return c; }
+
+/* ---------- Buat dan gabung ruang ---------- */
+async function createRoom() {
+  const id = makeCode();
+  const s = { status:'lobby', players:[], turn:0, phase:'roll', roll:{ id:0, v:0 }, msg:'Menunggu kelompok bergabung.', seq:1 };
+  try { await putRoom(id, s); } catch (e) { $('#entryErr').textContent = 'Gagal membuat ruang. Coba lagi.'; return; }
+  room = id; role = 'host'; myIdx = -1; state = s; lastSeq = 1; save(); render();
 }
 
-/* ---------- Status global ---------- */
-const COLORS = Array.from({ length: 24 }, (_, i) => `hsl(${(i * 137.508) % 360} 70% 50%)`);
-const NAMES_DEFAULT = Array.from({ length: 24 }, (_, i) => `Kelompok ${i + 1}`);
-let TOKEN_SCALE = 1;
-const stage = $('#stage');
-let HAS3D = false, scene = null, camera = null, renderer = null, controls = null, dice = null;
-let faceQuat = null, roll = null, lastT = 0;
-let players = [], turn = 0, phase = 'setup', rolling = false;
-let finished = [];
+async function joinRoom(codeRaw, nameRaw) {
+  const id = (codeRaw || '').trim().toUpperCase(), name = (nameRaw || '').trim().slice(0, 30);
+  if (!id || !name) { $('#entryErr').textContent = 'Isi kode ruang dan nama kelompok.'; return; }
+  let s;
+  try { s = await getRoom(id); } catch (e) { $('#entryErr').textContent = 'Tidak bisa terhubung. Coba lagi.'; return; }
+  if (!s) { $('#entryErr').textContent = 'Kode ruang tidak ditemukan.'; return; }
+  let idx = s.players.findIndex(p => p.name.toLowerCase() === name.toLowerCase());
+  if (idx < 0) {
+    if (s.status !== 'lobby') { $('#entryErr').textContent = 'Permainan sudah dimulai. Gunakan nama kelompok yang sudah terdaftar.'; return; }
+    if (s.players.length >= MAX_PLAYERS) { $('#entryErr').textContent = 'Ruang sudah penuh.'; return; }
+    s.players.push({ name, pos:1, correct:0, rank:0 });
+    idx = s.players.length - 1;
+    s.seq = (s.seq || 0) + 1;
+    try { await putRoom(id, s); } catch (e) { $('#entryErr').textContent = 'Gagal bergabung. Coba lagi.'; return; }
+  }
+  room = id; role = 'player'; myIdx = idx; state = s; lastSeq = s.seq;
+  save(); $('#entryErr').textContent = ''; render();
+}
 
-// posisi kotak n (1..100) -> kolom x dan baris y (0 = atas)
+/* ---------- Sinkronisasi ---------- */
+async function poll() {
+  if (!room) return;
+  try {
+    const s = await getRoom(room);
+    if (s && s.seq > lastSeq) { state = s; lastSeq = s.seq; }
+    if (state) render();
+  } catch (e) {}
+}
+setInterval(poll, 1000);
+
+// Setiap perubahan ditulis ulang dari data terbaru di server, lalu dikirim dengan nomor urut baru.
+async function commit(mut) {
+  if (!room) return;
+  if (busy) { setTimeout(() => commit(mut), 300); return; }
+  busy = true;
+  try {
+    const cur = await getRoom(room);
+    if (!cur) return;
+    const next = mut(cur);
+    if (!next) { modalSeq = -1; snakeSeq = -1; render(); return; }
+    next.seq = (cur.seq || 0) + 1;
+    await putRoom(room, next);
+    state = next; lastSeq = next.seq; render();
+  } catch (e) {
+    $('#log').textContent = 'Koneksi bermasalah, coba lagi.';
+    modalSeq = -1; snakeSeq = -1;
+  } finally { busy = false; }
+}
+
+/* ---------- Aturan permainan (dijalankan di perangkat pemain yang sedang giliran) ---------- */
+function nextTurn(s) {
+  s.phase = 'roll'; s.quiz = null;
+  const n = s.players.length;
+  let t = s.turn;
+  for (let k = 0; k < n; k++) {
+    t = (t + 1) % n;
+    if (!s.players[t].rank) { s.turn = t; return s; }
+  }
+  s.status = 'end'; s.phase = 'end'; s.msg = 'Semua kelompok sudah selesai.';
+  return s;
+}
+function finish(s, i) {
+  const p = s.players[i];
+  p.rank = s.players.filter(x => x.rank).length + 1;
+  s.quiz = null;
+  s.msg = `${p.name} sampai di kotak 100 dan mendapat peringkat ${p.rank}!`;
+  if (s.players.every(x => x.rank)) { s.status = 'end'; s.phase = 'end'; s.msg = 'Semua kelompok sudah selesai.'; return s; }
+  return nextTurn(s);
+}
+function afterMove(s, i) {
+  const p = s.players[i];
+  if (p.pos === 100) return finish(s, i);
+  if (LADDERS[p.pos]) { s.phase = 'quiz'; s.quiz = { qi: Math.floor(Math.random() * QUIZ.length), dest: LADDERS[p.pos] }; s.msg = `${p.name} berhenti di pangkal tangga. Jawab soal untuk naik.`; return s; }
+  if (SNAKES[p.pos]) { s.phase = 'snake'; s.msg = `${p.name} masuk kepala ular di kotak ${p.pos}.`; return s; }
+  return nextTurn(s);
+}
+
+function doStart() {
+  commit(s => {
+    if (s.status !== 'lobby' || !s.players.length) return null;
+    s.status = 'playing'; s.phase = 'roll'; s.turn = 0;
+    s.msg = `Permainan dimulai. ${s.players[0].name} melempar dadu lebih dulu.`;
+    return s;
+  });
+}
+function doRoll() {
+  commit(s => {
+    if (s.status !== 'playing' || s.phase !== 'roll' || s.turn !== myIdx) return null;
+    const v = 1 + Math.floor(Math.random() * 6);
+    const p = s.players[s.turn];
+    s.roll = { id: ((s.roll && s.roll.id) || 0) + 1, v };
+    if (p.pos + v > 100) { s.msg = `${p.name} mendapat ${v}, harus tepat di kotak 100. Tetap di kotak ${p.pos}.`; return nextTurn(s); }
+    p.pos += v;
+    s.msg = `${p.name} mendapat ${v}, pindah ke kotak ${p.pos}.`;
+    return afterMove(s, s.turn);
+  });
+}
+function doAnswer(ok) {
+  commit(s => {
+    if (s.status !== 'playing' || s.phase !== 'quiz' || s.turn !== myIdx || !s.quiz) return null;
+    const p = s.players[s.turn];
+    if (ok) {
+      p.correct = (p.correct || 0) + 1;
+      p.pos = s.quiz.dest;
+      s.msg = `${p.name} benar dan naik ke kotak ${p.pos}!`;
+      s.quiz = null;
+      return afterMove(s, s.turn);
+    }
+    s.msg = `${p.name} belum tepat, tetap di kotak ${p.pos}.`;
+    return nextTurn(s);
+  });
+}
+function doSnake() {
+  commit(s => {
+    if (s.status !== 'playing' || s.phase !== 'snake' || s.turn !== myIdx) return null;
+    const p = s.players[s.turn];
+    const to = SNAKES[p.pos];
+    if (!to) return nextTurn(s);
+    p.pos = to;
+    s.msg = `${p.name} turun ke kotak ${to}.`;
+    return nextTurn(s);
+  });
+}
+function doEnd() {
+  commit(s => {
+    if (s.status !== 'playing') return null;
+    s.status = 'end'; s.phase = 'end'; s.quiz = null;
+    s.msg = 'Permainan diakhiri guru.';
+    return s;
+  });
+}
+
+/* ---------- Tampilan ---------- */
+function show(id) { ['entry','lobby','board'].forEach(x => { $('#' + x).hidden = (x !== id); }); }
+
+function render() {
+  if (!room || !state) { show('entry'); return; }
+  $('#codeLbl').textContent = room;
+  $('#codeLbl2').textContent = 'Kode ' + room;
+  if (state.status === 'lobby') { show('lobby'); renderLobby(); }
+  else { show('board'); renderBoard(); }
+  syncTokens();
+  if (state.roll) {
+    if (lastRollId < 0) lastRollId = state.roll.id;
+    else if (state.roll.id !== lastRollId) { lastRollId = state.roll.id; if (HAS3D) startRoll(state.roll.v); }
+  }
+}
+
+function renderLobby() {
+  $('#plist').innerHTML = state.players.length
+    ? state.players.map((p, i) => `<div class="chip"><span class="dot" style="background:${COLOR(i)}"></span>${esc(p.name)}${i === myIdx ? ' (kami)' : ''}</div>`).join('')
+    : '<p>Belum ada kelompok yang bergabung.</p>';
+  $('#btnStart').hidden = role !== 'host';
+  $('#lobbyMsg').textContent = role === 'host' ? 'Mulai setelah semua kelompok bergabung.' : 'Menunggu guru memulai permainan...';
+}
+
+function renderBoard() {
+  const cur = state.players[state.turn];
+  const myTurn = state.status === 'playing' && state.turn === myIdx;
+  $('#turnTag').style.background = COLOR(state.turn);
+  $('#turnTag').textContent = state.status === 'end' ? 'Selesai' : 'Giliran';
+  $('#turnInfo').innerHTML = (state.status === 'playing' && cur) ? `<b>${esc(cur.name)}</b> &middot; kotak ${cur.pos}` : '';
+  $('#log').textContent = state.msg || '';
+  $('#btnRoll').disabled = !(myTurn && state.phase === 'roll');
+  $('#btnEnd').hidden = !(role === 'host' && state.status === 'playing');
+  $('#standings').innerHTML = state.players.map((p, i) =>
+    `<div class="chip"><span class="dot" style="background:${COLOR(i)}"></span>${esc(p.name)} &middot; kotak ${p.pos}${p.rank ? ` &middot; peringkat ${p.rank}` : ''}</div>`).join('');
+  if (myTurn && state.phase === 'quiz' && state.quiz && modalSeq !== state.seq) openQuiz();
+  if (myTurn && state.phase === 'snake' && snakeSeq !== state.seq) openSnake();
+  if (state.status === 'end' && !resultsShown) { resultsShown = true; showResults(); }
+}
+
+function showCard(html) { $('#card').innerHTML = html; $('#modal').hidden = false; }
+function closeCard() { $('#modal').hidden = true; }
+
+function openQuiz() {
+  modalSeq = state.seq;
+  const me = state.players[myIdx];
+  const item = QUIZ[state.quiz.qi];
+  const L = ['A','B','C','D','E'];
+  showCard(`<span class="snake-tag" style="background:#d8f3dc;color:#1b4332">Tangga di kotak ${me.pos}</span>
+    <h2 style="margin-top:10px">${esc(me.name)}, jawab untuk naik ke kotak ${state.quiz.dest}</h2>
+    <p>${esc(item.q)}</p><div class="opts" id="opts"></div><div id="fb"></div><div id="nx"></div>`);
+  item.o.forEach((t, i) => {
+    const b = document.createElement('button');
+    b.textContent = L[i] + '. ' + t;
+    b.onclick = () => {
+      document.querySelectorAll('#opts button').forEach(x => x.disabled = true);
+      const ok = i === item.k;
+      $('#fb').innerHTML = `<div class="fb ${ok ? 'ok' : 'bad'}"><b>${ok ? 'Benar!' : 'Belum tepat.'}</b> Jawaban: ${L[item.k]}. ${esc(item.why)}</div>`;
+      $('#nx').innerHTML = '<div class="row"><button class="primary" id="ok">Lanjut</button></div>';
+      $('#ok').onclick = () => { closeCard(); doAnswer(ok); };
+    };
+    $('#opts').appendChild(b);
+  });
+}
+
+function openSnake() {
+  snakeSeq = state.seq;
+  const me = state.players[myIdx];
+  const from = me.pos, to = SNAKES[from];
+  const [t, x] = SNAKE_TEXT[from];
+  showCard(`<span class="snake-tag">Kepala ular di kotak ${from}</span>
+    <h2 style="margin-top:10px">${esc(t)}</h2>
+    <p>${esc(x)}</p>
+    <p>Kamu turun ke kotak <b>${to}</b>.</p>
+    <div class="row"><button class="primary" id="ok">Lanjut</button></div>`);
+  $('#ok').onclick = () => { closeCard(); doSnake(); };
+}
+
+function showResults() {
+  const ranked = state.players.filter(p => p.rank).sort((a, b) => a.rank - b.rank);
+  const unranked = state.players.filter(p => !p.rank).sort((a, b) => b.pos - a.pos);
+  const order = [...ranked, ...unranked];
+  const rows = order.map((p, i) => `<tr><td>${i + 1}</td><td>${esc(p.name)}</td><td>${p.pos}</td><td>${p.correct || 0}</td><td><b>${(p.correct || 0) * 10}</b></td></tr>`).join('');
+  showCard(`<span class="snake-tag" style="background:#ffe8a3;color:#7f5300">Hasil Permainan</span>
+    <h2 style="margin-top:10px">Peringkat dan Nilai</h2>
+    <table class="rank"><thead><tr><th>Peringkat</th><th>Kelompok</th><th>Kotak</th><th>Benar</th><th>Nilai</th></tr></thead><tbody>${rows}</tbody></table>
+    <p style="font-size:13px;color:#5b6474;margin-top:10px">Nilai = jumlah jawaban benar &times; 10.</p>
+    <div class="row"><button class="primary" id="rClose">Tutup</button>${role === 'host' ? '<button id="rNew">Buat Ruang Baru</button>' : ''}</div>`);
+  $('#rClose').onclick = closeCard;
+  if ($('#rNew')) $('#rNew').onclick = () => { forget(); location.reload(); };
+}
+
+$('#btnCreate').onclick = createRoom;
+$('#btnJoin').onclick = () => joinRoom($('#inCode').value, $('#inName').value);
+$('#btnStart').onclick = doStart;
+$('#btnRoll').onclick = doRoll;
+$('#btnEnd').onclick = doEnd;
+
+/* ---------- Scene 3D ---------- */
 function pos(n) {
   const r = Math.floor((n - 1) / 10);
   const c0 = (n - 1) % 10;
@@ -137,171 +386,13 @@ function pos(n) {
   return { x: c, y: 9 - r };
 }
 function tileCenter(n) { const p = pos(n); return new THREE.Vector3(p.x - 4.5, 0.15, p.y - 4.5); }
-function tokenTarget(p, i) {
-  const c = tileCenter(p.pos);
-  const cols = players.length > 4 ? 5 : 2, s = players.length > 4 ? 0.2 : 0.36;
+function layoutTarget(ps, i, n) {
+  const c = tileCenter(ps);
+  const cols = n > 4 ? 5 : 2, s = n > 4 ? 0.2 : 0.36;
   c.x += ((i % cols) - (cols - 1) / 2) * s;
   c.z += (Math.floor(i / cols) - (cols - 1) / 2) * s;
   return c;
 }
-
-/* ---------- Dadu: 3D jika tersedia, jika tidak langsung diacak ---------- */
-function rollDice(v, done) {
-  if (!HAS3D) { setTimeout(() => done(v), 500); return; }
-  roll = { t: 0, dur: 1.2, start: dice.quaternion.clone(), target: faceQuat(v), done, v,
-    axis: new THREE.Vector3(Math.random() - .5, Math.random() - .5, Math.random() - .5).normalize() };
-}
-
-/* ---------- Bidak ---------- */
-function moveToken(p, i) {
-  if (!HAS3D || !p.obj) return;
-  p.from = p.obj.position.clone();
-  p.to = tokenTarget(p, i);
-  p.anim = 0;
-}
-function updateTokens(dt) {
-  players.forEach(p => {
-    if (!p.obj || p.anim === undefined || p.anim >= 1) return;
-    p.anim = Math.min(1, p.anim + dt / 0.6);
-    const e = p.anim * p.anim * (3 - 2 * p.anim);
-    p.obj.position.set(
-      p.from.x + (p.to.x - p.from.x) * e,
-      0.15 + Math.sin(Math.PI * e) * 0.7,
-      p.from.z + (p.to.z - p.from.z) * e
-    );
-  });
-}
-
-/* ---------- Tombol dan alur permainan (selalu terpasang, walau 3D gagal) ---------- */
-function log(t) { $('#log').textContent = t; }
-function updateTurn() {
-  const p = players[turn];
-  $('#turnTag').style.background = COLORS[turn];
-  $('#turnInfo').innerHTML = `<b>${p.name}</b> &middot; kotak ${p.pos}`;
-  $('#btnRoll').disabled = false;
-}
-
-$('#btnStart').addEventListener('click', () => {
-  const n = +$('#nPlayers').value;
-  players.forEach(p => { if (p.obj && scene) scene.remove(p.obj); });
-  TOKEN_SCALE = n > 4 ? 0.55 : 1;
-  players = Array.from({ length: n }, (_, i) => ({ name: NAMES_DEFAULT[i], pos: 1, correct: 0, rank: 0, obj: HAS3D ? makeToken(i) : null }));
-  finished = [];
-  if (HAS3D) players.forEach((p, i) => { const t = tokenTarget(p, i); p.obj.position.set(t.x, 0.15, t.z); });
-  turn = 0; phase = 'roll'; rolling = false;
-  $('#setup').hidden = true; $('#play').hidden = false;
-  updateTurn();
-  log('Lempar dadu untuk memulai.');
-});
-
-$('#btnRoll').addEventListener('click', () => {
-  if (phase !== 'roll' || rolling || roll) return;
-  rolling = true;
-  $('#btnRoll').disabled = true;
-  const d = 1 + Math.floor(Math.random() * 6);
-  rollDice(d, (v) => {
-    const p = players[turn];
-    if (p.pos + v > 100) {
-      log(`${p.name} mendapat ${v}, tetapi harus tepat di kotak 100 untuk menang. Tetap di kotak ${p.pos}.`);
-      endTurn(); return;
-    }
-    p.pos += v;
-    moveToken(p, turn);
-    log(`${p.name} mendapat ${v}, pindah ke kotak ${p.pos}.`);
-    setTimeout(checkTile, 700);
-  });
-});
-
-function checkTile() {
-  const p = players[turn];
-  if (p.pos === 100) { finishPlayer(p); return; }
-  if (LADDERS[p.pos]) { phase = 'quiz'; openQuiz(p, LADDERS[p.pos]); return; }
-  if (SNAKES[p.pos]) {
-    const from = p.pos, to = SNAKES[from];
-    const [title, text] = SNAKE_TEXT[from];
-    showCard(`<span class="snake-tag">Kepala ular di kotak ${from}</span>
-      <h2 style="margin-top:10px">${title}</h2>
-      <p>${text}</p>
-      <p>Kamu turun ke kotak <b>${to}</b>.</p>
-      <div class="row"><button class="primary" id="ok">Lanjut</button></div>`, () => {
-      p.pos = to; moveToken(p, turn);
-      log(`${p.name} turun ke kotak ${to}.`);
-      setTimeout(endTurn, 700);
-    });
-    return;
-  }
-  endTurn();
-}
-
-function openQuiz(p, dest) {
-  const item = nextQuestion();
-  const letters = ['A','B','C','D','E'];
-  showCard(`<span class="snake-tag" style="background:#d8f3dc;color:#1b4332">Tangga di kotak ${p.pos}</span>
-    <h2 style="margin-top:10px">${p.name}, jawab untuk naik ke kotak ${dest}</h2>
-    <p>${item.q}</p><div class="opts" id="opts"></div><div id="fb"></div><div id="nx"></div>`, null);
-  item.o.forEach((t, i) => {
-    const b = document.createElement('button');
-    b.textContent = letters[i] + '. ' + t;
-    b.addEventListener('click', () => {
-      document.querySelectorAll('#opts button').forEach(x => x.disabled = true);
-      const ok = i === item.k;
-      $('#fb').innerHTML = `<div class="fb ${ok ? 'ok' : 'bad'}"><b>${ok ? 'Benar!' : 'Belum tepat.'}</b> Jawaban: ${letters[item.k]}. ${item.why}</div>`;
-      $('#nx').innerHTML = '<div class="row"><button class="primary" id="ok">Lanjut</button></div>';
-      $('#ok').addEventListener('click', () => {
-        closeCard();
-        if (ok) { p.correct++; p.pos = dest; moveToken(p, turn); log(`${p.name} benar dan naik tangga ke kotak ${dest}!`); }
-        else log(`${p.name} belum tepat, tetap di kotak ${p.pos}.`);
-        setTimeout(() => { if (p.pos === 100) finishPlayer(p); else endTurn(); }, 800);
-      });
-    });
-    $('#opts').appendChild(b);
-  });
-}
-
-function showCard(html, onClose) {
-  $('#card').innerHTML = html;
-  $('#modal').hidden = false;
-  if (onClose) $('#ok').addEventListener('click', () => { closeCard(); onClose(); });
-}
-function closeCard() { $('#modal').hidden = true; }
-
-function endTurn() {
-  rolling = false;
-  phase = 'roll';
-  do { turn = (turn + 1) % players.length; } while (players[turn].rank);
-  updateTurn();
-}
-
-function finishPlayer(p) {
-  finished.push(p);
-  p.rank = finished.length;
-  log(`${p.name} sampai di kotak 100 dan mendapat peringkat ${p.rank}!`);
-  setTimeout(nextTurnOrResults, 900);
-}
-function nextTurnOrResults() {
-  if (finished.length >= players.length) showResults();
-  else endTurn();
-}
-function showResults() {
-  phase = 'end'; rolling = false;
-  const unranked = players.filter(p => !p.rank).sort((a, b) => b.pos - a.pos);
-  const order = [...finished, ...unranked];
-  const rows = order.map((p, i) => `<tr><td>${i + 1}</td><td>${p.name}</td><td>${p.pos}</td><td>${p.correct}</td><td><b>${p.correct * 10}</b></td></tr>`).join('');
-  showCard(`<span class="snake-tag" style="background:#ffe8a3;color:#7f5300">Hasil Permainan</span>
-    <h2 style="margin-top:10px">Peringkat dan Nilai</h2>
-    <table class="rank"><thead><tr><th>Peringkat</th><th>Kelompok</th><th>Kotak</th><th>Benar</th><th>Nilai</th></tr></thead><tbody>${rows}</tbody></table>
-    <p style="font-size:13px;color:#5b6474;margin-top:10px">Nilai = jumlah jawaban benar × 10.</p>
-    <div class="row"><button class="primary" id="ok">Main Lagi</button></div>`, () => {
-    players.forEach((x, i) => { x.pos = 1; x.correct = 0; x.rank = 0; moveToken(x, i); });
-    finished = [];
-    turn = 0; phase = 'roll';
-    updateTurn(); log('Permainan baru dimulai.');
-  });
-}
-
-$('#btnEnd').addEventListener('click', () => { if (phase === 'roll' || phase === 'quiz') showResults(); });
-
-/* ---------- Scene 3D (dibuat hanya jika library dan WebGL tersedia) ---------- */
 function makeToken(i) {
   const g = new THREE.Group();
   const m = new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(((i * 137.508) % 360) / 360, 0.7, 0.5), roughness: .35, metalness: .05 });
@@ -310,9 +401,38 @@ function makeToken(i) {
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 20, 16), m);
   head.position.y = 0.55; head.castShadow = true;
   g.add(body, head);
-  g.scale.setScalar(TOKEN_SCALE);
   scene.add(g);
   return g;
+}
+function syncTokens() {
+  if (!HAS3D || !state) return;
+  const n = state.players.length, scale = n > 4 ? 0.55 : 1;
+  state.players.forEach((p, i) => {
+    if (!tokens[i]) tokens[i] = { obj: makeToken(i), pos: -1, n: 0, anim: 1, from: null, to: null };
+    const t = tokens[i];
+    t.obj.scale.setScalar(scale);
+    if (t.pos === p.pos && t.n === n) return;
+    const target = layoutTarget(p.pos, i, n);
+    if (t.pos === -1) { t.obj.position.set(target.x, 0.15, target.z); t.anim = 1; }
+    else { t.from = t.obj.position.clone(); t.to = target; t.anim = 0; }
+    t.pos = p.pos; t.n = n;
+  });
+}
+function updateTokens(dt) {
+  tokens.forEach(t => {
+    if (!t || t.anim >= 1) return;
+    t.anim = Math.min(1, t.anim + dt / 0.6);
+    const e = t.anim * t.anim * (3 - 2 * t.anim);
+    t.obj.position.set(
+      t.from.x + (t.to.x - t.from.x) * e,
+      0.15 + Math.sin(Math.PI * e) * 0.7,
+      t.from.z + (t.to.z - t.from.z) * e
+    );
+  });
+}
+function startRoll(v) {
+  rollAnim = { t: 0, dur: 1.2, start: dice.quaternion.clone(), target: faceQuat(v),
+    axis: new THREE.Vector3(Math.random() - .5, Math.random() - .5, Math.random() - .5).normalize() };
 }
 
 function init3D() {
@@ -466,35 +586,41 @@ function loop(now) {
   const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
   controls.update();
   updateTokens(dt);
-  if (roll) {
-    roll.t += dt / roll.dur;
-    const tt = Math.min(1, roll.t);
+  if (rollAnim) {
+    rollAnim.t += dt / rollAnim.dur;
+    const tt = Math.min(1, rollAnim.t);
     const e = 1 - Math.pow(1 - tt, 3);
-    const q = roll.start.clone().slerp(roll.target, e);
-    const spin = new THREE.Quaternion().setFromAxisAngle(roll.axis, (1 - e) * Math.PI * 6);
+    const q = rollAnim.start.clone().slerp(rollAnim.target, e);
+    const spin = new THREE.Quaternion().setFromAxisAngle(rollAnim.axis, (1 - e) * Math.PI * 6);
     dice.quaternion.copy(q.multiply(spin));
     dice.position.y = 0.6 + Math.sin(Math.PI * tt) * 1.4;
-    if (tt >= 1) {
-      dice.quaternion.copy(roll.target);
-      dice.position.y = 0.6;
-      const done = roll.done, v = roll.v;
-      roll = null; done(v);
-    }
+    if (tt >= 1) { dice.quaternion.copy(rollAnim.target); dice.position.y = 0.6; rollAnim = null; }
   }
   renderer.render(scene, camera);
   requestAnimationFrame(loop);
 }
 
-// Coba buat 3D. Jika gagal (library belum termuat atau WebGL tidak tersedia), permainan tetap jalan.
 try {
   if (typeof THREE === 'undefined' || typeof THREE.OrbitControls === 'undefined') throw new Error('library 3D belum termuat');
   init3D();
   HAS3D = true;
 } catch (err) {
   HAS3D = false;
-  stage.innerHTML = '<div class="fallback">Tampilan 3D tidak bisa dibuka di perangkat ini. Permainan tetap bisa dimainkan lewat tombol di bawah.</div>';
+  stage.innerHTML = '<div class="fallback">Tampilan 3D tidak bisa dibuka di perangkat ini. Permainan tetap bisa dimainkan.</div>';
   console.warn('3D gagal:', err);
 }
+
+/* ---------- Lanjutkan sesi jika halaman dibuka ulang ---------- */
+(async function boot() {
+  try {
+    const sv = JSON.parse(localStorage.getItem('ularTangga') || 'null');
+    if (sv && sv.room) {
+      const s = await getRoom(sv.room);
+      if (s) { room = sv.room; role = sv.role; myIdx = sv.myIdx; state = s; lastSeq = s.seq; }
+    }
+  } catch (e) {}
+  render();
+})();
 </script>
 </body>
 </html>
