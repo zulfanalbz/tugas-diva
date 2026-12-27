@@ -49,7 +49,7 @@
   <div class="panel">
     <div id="setup">
       <p>Jumlah pemain:
-        <select id="nPlayers"><option value="2">2 pemain</option><option value="3">3 pemain</option><option value="4">4 pemain</option></select>
+        <select id="nPlayers"></select>
       </p>
       <div class="row"><button class="primary" id="btnStart">Mulai Main</button></div>
     </div>
@@ -70,6 +70,7 @@
 <script>
 const $ = s => document.querySelector(s);
 window.addEventListener('error', e => { const l = $('#log'); if (l) l.textContent = 'Ada kendala: ' + e.message; });
+for (let n = 2; n <= 24; n++) $('#nPlayers').add(new Option(n + ' pemain', n));
 
 /* ---------- Data papan ---------- */
 const LADDERS = { 3:22, 5:8, 11:26, 20:29, 27:56, 36:44, 51:67, 71:91 };
@@ -87,6 +88,18 @@ const SNAKE_TEXT = {
 };
 
 const QUIZ = [
+  { q:'Demokrasi adalah bentuk pemerintahan yang mengutamakan ....', o:['Kekuasaan satu orang','Kepentingan bersama dan rakyat','Keinginan pemimpin saja','Kepentingan kelompok tertentu'], k:1, why:'Demokrasi menempatkan kepentingan bersama dan rakyat di atas kepentingan pribadi atau kelompok.' },
+  { q:'Salah satu ciri kehidupan demokrasi adalah ....', o:['Memaksakan pendapat','Tidak mau mendengarkan orang lain','Menghargai perbedaan pendapat','Mementingkan diri sendiri'], k:2, why:'Menghargai perbedaan pendapat adalah ciri utama kehidupan demokrasi.' },
+  { q:'Contoh perilaku demokrasi di sekolah adalah ....', o:['Memilih ketua kelas melalui pemungutan suara','Memaksakan teman mengikuti keinginan kita','Tidak mengikuti kegiatan kelas','Mengabaikan pendapat teman'], k:0, why:'Pemungutan suara adalah cara demokratis untuk mengambil keputusan bersama.' },
+  { q:'Ketika teman sedang menyampaikan pendapat, sikap kita sebaiknya ....', o:['Memotong pembicaraannya','Menertawakannya','Mengabaikannya','Mendengarkan dengan baik'], k:3, why:'Mendengarkan dengan baik menunjukkan sikap menghargai pendapat orang lain.' },
+  { q:'Tujuan dilaksanakannya musyawarah adalah ....', o:['Mencari siapa yang paling hebat','Mencapai keputusan bersama','Memaksakan pendapat pribadi','Menghindari tanggung jawab'], k:1, why:'Musyawarah dilakukan untuk mencapai keputusan bersama, bukan untuk menang sendiri.' },
+  { q:'Jika hasil musyawarah tidak sesuai dengan pendapat kita, sebaiknya ....', o:['Marah kepada teman','Menolak keputusan','Menerima dan menghargai keputusan','Meninggalkan kelompok'], k:2, why:'Keputusan hasil musyawarah harus diterima dan dihargai, meskipun tidak sesuai dengan pendapat kita.' },
+  { q:'Pemilihan ketua OSIS merupakan contoh penerapan demokrasi di lingkungan ....', o:['Keluarga','Sekolah','Masyarakat','Negara'], k:1, why:'Pemilihan ketua OSIS berlangsung di lingkungan sekolah.' },
+  { q:'Sikap yang tidak mencerminkan perilaku demokrasi adalah ....', o:['Menghargai pendapat teman','Bekerja sama dalam kelompok','Mengikuti hasil musyawarah','Memaksakan kehendak sendiri'], k:3, why:'Memaksakan kehendak sendiri bertentangan dengan semangat musyawarah dan demokrasi.' },
+  { q:'Saat berdiskusi dalam kelompok, setiap anggota memiliki hak untuk ....', o:['Menyampaikan pendapat','Menguasai pembicaraan','Menolak semua pendapat','Memaksakan keputusan'], k:0, why:'Setiap anggota kelompok berhak menyampaikan pendapatnya dalam diskusi.' },
+  { q:'Manfaat menerapkan perilaku demokrasi di sekolah adalah ....', o:['Menimbulkan pertengkaran','Membuat siswa saling bermusuhan','Menciptakan kerukunan dan kebersamaan','Membuat siswa menjadi egois'], k:2, why:'Perilaku demokratis menciptakan kerukunan dan kebersamaan di lingkungan sekolah.' }
+];
+const QUIZ_LAMA = [
   { q:'Dalam sebuah musyawarah kelas, ketua kelas hanya memberikan kesempatan kepada teman dekatnya untuk berbicara. Berdasarkan prinsip demokrasi, permasalahan utamanya adalah ....', o:['ketua kelas berhak menentukan siapa yang boleh berbicara','perbedaan pendapat dapat menghambat musyawarah','tidak adanya persamaan kesempatan bagi seluruh murid untuk menyampaikan pendapat','murid sebaiknya mengikuti keputusan tanpa tanggapan','musyawarah hanya boleh dilakukan murid yang sependapat'], k:2, why:'Persamaan kesempatan berpendapat adalah prinsip demokrasi yang dilanggar.' },
   { q:'Seorang murid mengunggah kritik terhadap kebijakan sekolah, lalu murid lain menghina dan menyebarkan fotonya. Tindakan itu bertentangan dengan demokrasi karena ....', o:['kritik harus disampaikan secara tertutup','kebebasan berpendapat memberi hak untuk menghina','perbedaan pendapat harus dihindari','kebebasan berpendapat harus disertai penghormatan terhadap hak dan martabat orang lain','media sosial tidak boleh dipakai berpendapat'], k:3, why:'Kebebasan berpendapat selalu disertai tanggung jawab dan penghormatan terhadap hak orang lain (Pasal 28J).' },
   { q:'Beredar tangkapan layar di grup kelas tentang kebijakan sekolah yang belum jelas kebenarannya. Tindakan paling tepat untuk menjaga perilaku demokratis adalah ....', o:['menyebarkannya ke grup lain','langsung mempercayainya karena dikirim teman','menghapusnya tanpa mencari penjelasan','membiarkannya berkembang','memeriksa kebenarannya melalui sumber resmi sebelum menyebarkan'], k:4, why:'Hak memperoleh informasi (Pasal 28F) disertai tanggung jawab untuk memastikan kebenarannya.' },
@@ -105,8 +118,9 @@ function nextQuestion() {
 }
 
 /* ---------- Status global ---------- */
-const COLORS = ['#e63946', '#1d8cf8', '#f4a261', '#2a9d8f'];
-const NAMES_DEFAULT = ['Kelompok 1', 'Kelompok 2', 'Kelompok 3', 'Kelompok 4'];
+const COLORS = Array.from({ length: 24 }, (_, i) => `hsl(${(i * 137.508) % 360} 70% 50%)`);
+const NAMES_DEFAULT = Array.from({ length: 24 }, (_, i) => `Kelompok ${i + 1}`);
+let TOKEN_SCALE = 1;
 const stage = $('#stage');
 let HAS3D = false, scene = null, camera = null, renderer = null, controls = null, dice = null;
 let faceQuat = null, roll = null, lastT = 0;
@@ -122,8 +136,9 @@ function pos(n) {
 function tileCenter(n) { const p = pos(n); return new THREE.Vector3(p.x - 4.5, 0.15, p.y - 4.5); }
 function tokenTarget(p, i) {
   const c = tileCenter(p.pos);
-  c.x += (i % 2) * 0.36 - 0.18;
-  c.z += Math.floor(i / 2) * 0.36 - 0.18;
+  const cols = players.length > 4 ? 5 : 2, s = players.length > 4 ? 0.2 : 0.36;
+  c.x += ((i % cols) - (cols - 1) / 2) * s;
+  c.z += (Math.floor(i / cols) - (cols - 1) / 2) * s;
   return c;
 }
 
@@ -166,6 +181,7 @@ function updateTurn() {
 $('#btnStart').addEventListener('click', () => {
   const n = +$('#nPlayers').value;
   players.forEach(p => { if (p.obj && scene) scene.remove(p.obj); });
+  TOKEN_SCALE = n > 4 ? 0.55 : 1;
   players = Array.from({ length: n }, (_, i) => ({ name: NAMES_DEFAULT[i], pos: 1, obj: HAS3D ? makeToken(i) : null }));
   if (HAS3D) players.forEach((p, i) => { const t = tokenTarget(p, i); p.obj.position.set(t.x, 0.15, t.z); });
   turn = 0; phase = 'roll'; rolling = false;
@@ -267,12 +283,13 @@ function win(p) {
 /* ---------- Scene 3D (dibuat hanya jika library dan WebGL tersedia) ---------- */
 function makeToken(i) {
   const g = new THREE.Group();
-  const m = new THREE.MeshStandardMaterial({ color: COLORS[i], roughness: .35, metalness: .05 });
+  const m = new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(((i * 137.508) % 360) / 360, 0.7, 0.5), roughness: .35, metalness: .05 });
   const body = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.27, 0.42, 20), m);
   body.position.y = 0.21; body.castShadow = true;
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 20, 16), m);
   head.position.y = 0.55; head.castShadow = true;
   g.add(body, head);
+  g.scale.setScalar(TOKEN_SCALE);
   scene.add(g);
   return g;
 }
